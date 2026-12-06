@@ -10,7 +10,7 @@ this VM's LAN address, never every address unless --bind 0.0.0.0 says so):
   the developer's side  /status /admin/enqueue /admin/pin /admin/unpin (tools/devctl.py)
 
 Served trees: one per src/<driver>/driver.xml found at startup, named after its directory (today
-vizio_smartcast), each exactly the Lua and XML that tools/build.sh stages for that driver, with
+vizio_e65_e1), each exactly the Lua and XML that tools/build.sh stages for that driver, with
 src/common mounted as common/. /manifest, /bundle and /file take ?tree=<name>; a request that names
 no tree gets the only tree while there is exactly one, and a 400 otherwise:
   <name>: src/<name>/**/*.lua, **/*.xml  ->  driver.lua, driver.xml, vz/api.lua
@@ -25,7 +25,7 @@ tree (the one its driver file is named after); a polling device that forwards tr
 devices asks for those too (docs/dev-loop.md, "Forwarded trees"; none today).
 
 Security (docs/dev-loop.md, "Security"): the dev key, 64 lowercase hex characters in
-~/.config/c4-vizio-smartcast/devkey (0600; C4_VZ_DEVKEY_FILE or --key-file name another file;
+~/.config/c4-vizio-e65-e1/devkey (0600; C4_VZ_DEVKEY_FILE or --key-file name another file;
 created on first run, never printed), keys HMAC-SHA256 over "c4-vizio-devloop/1\\n<label>\\n<data>".
 /bundle and /commands answer "<mac>\\n<payload>", signed under "bundle" and "commands" (the latter
 over the driver's nonce too); tools/build.sh --dev bakes the same key into the dev packages, which
@@ -172,7 +172,7 @@ def clean_line(text, limit=MAX_LOG_LINE):
 # ---------------------------------------------------------------------------
 
 KEY_FILE_ENV = "C4_VZ_DEVKEY_FILE"
-KEY_DIR = "c4-vizio-smartcast"  # under ~/.config or $XDG_CONFIG_HOME
+KEY_DIR = "c4-vizio-e65-e1"  # under ~/.config or $XDG_CONFIG_HOME
 KEY_RE = re.compile(r"[0-9a-f]{64}")
 KEY_MODULE = "devkey.lua"  # what tools/build.sh --dev bakes into a package; never served
 DOMAIN = b"c4-vizio-devloop/1\n"
@@ -187,8 +187,8 @@ class DevKeyError(Exception):
 
 
 def default_key_file(environ=None):
-    """$C4_VZ_DEVKEY_FILE, else $XDG_CONFIG_HOME/c4-vizio-smartcast/devkey, else
-    ~/.config/c4-vizio-smartcast/devkey: outside the repository."""
+    """$C4_VZ_DEVKEY_FILE, else $XDG_CONFIG_HOME/c4-vizio-e65-e1/devkey, else
+    ~/.config/c4-vizio-e65-e1/devkey: outside the repository."""
     environ = os.environ if environ is None else environ
     explicit = environ.get(KEY_FILE_ENV)
     if explicit:

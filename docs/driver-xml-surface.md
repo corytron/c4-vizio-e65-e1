@@ -2,10 +2,10 @@
 
 Status: contract, 2026-12-05, issue #2, written by agent W4 of the second
 build wave for the coordinator, who pastes the fragments below into
-`src/vizio_smartcast/driver.xml`. It is the XML side of
+`src/vizio_e65_e1/driver.xml`. It is the XML side of
 [`v1-design.md`](v1-design.md) §3 (properties), §4 (actions) and §5
 (events, variables, conditionals, commands); the Lua side is
-`src/vizio_smartcast/vz/rows.lua`, `vz/programming.lua` and `vz/actions.lua`.
+`src/vizio_e65_e1/vz/rows.lua`, `vz/programming.lua` and `vz/actions.lua`.
 
 The actions, commands, conditionals and events below were generated from
 the Lua tables (`actions.ACTIONS`, `programming.COMMANDS`,

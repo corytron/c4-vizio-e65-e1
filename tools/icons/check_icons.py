@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the VIZIO SmartCast driver's committed icons and write their preview sheets.
+"""Check the VIZIO E65-E1 driver's committed icons and write their preview sheets.
 
 Ported from corytron/c4-awolvision-driver@2bc4048 tools/make_icons.py (the PNG writer and reader, the property
 rules and the review sheets), with this driver's paths and the TV's own rules.
@@ -15,7 +15,7 @@ tools/build.sh does not run it.
 
     python3 tools/icons/check_icons.py                 check the seven committed files
     python3 tools/icons/check_icons.py --root DIR      check the files under DIR instead (DIR replaces the
-                                                       repository root: DIR/src/vizio_smartcast/www/icons/...)
+                                                       repository root: DIR/src/vizio_e65_e1/www/icons/...)
     python3 tools/icons/check_icons.py --preview DIR   also write the preview sheets under DIR (never tracked;
                                                        local/icons-preview is the usual place): pair.png, the pair
                                                        at 1x, 4x and 8x on the three backgrounds; navigator_<size>.png,
@@ -62,14 +62,14 @@ import sys
 import zlib
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WWW = "src/vizio_smartcast/www"
+WWW = "src/vizio_e65_e1/www"
 ICON_DIR = WWW + "/icons"
 
 # The files the driver ships and driver.xml declares (icons-design section 2), by size: the Composer pair, named by
 # <small>, <large> and the proxy's images, and the Navigator set, named by navigator_display_option's display_icons.
 COMPOSER = {
-    16: ICON_DIR + "/devices_sm/vizio_smartcast_16.png",
-    32: ICON_DIR + "/devices_lg/vizio_smartcast_32.png",
+    16: ICON_DIR + "/devices_sm/vizio_e65_e1_16.png",
+    32: ICON_DIR + "/devices_lg/vizio_e65_e1_32.png",
 }
 NAVIGATOR = {size: ICON_DIR + "/device/experience_%d.png" % size for size in (70, 90, 300, 512, 1024)}
 ICONS = {**COMPOSER, **NAVIGATOR}
@@ -553,7 +553,7 @@ def combined_sheet(files):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Check the VIZIO SmartCast driver's committed icons (docs/icons-design.md); with --preview, write"
+        description="Check the VIZIO E65-E1 driver's committed icons (docs/icons-design.md); with --preview, write"
         " the preview sheets."
     )
     parser.add_argument(

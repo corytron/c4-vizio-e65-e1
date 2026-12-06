@@ -1,6 +1,6 @@
 <!-- Ported from corytron/c4-appletv-companion@8d4845c docs/status.md -->
 
-# Status of the VIZIO SmartCast TV driver (2026-12-05)
+# Status of the VIZIO E65-E1 driver (2026-12-05)
 
 The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
@@ -32,13 +32,13 @@ screen.
 
 - **The scaffold** (#1, merged with pull request #3): the checks
   (`tools/check.sh`, the four required CI jobs), the build
-  (`tools/build.sh`, one package, `build/vizio_smartcast.c4z`), the release
+  (`tools/build.sh`, one package, `build/vizio_e65_e1.c4z`), the release
   and deploy tooling (`.github/workflows/release.yml`, `tools/deploy.py`,
   `tools/serve_install.py`), the dev loop (`tools/devserver.py`,
   `tools/devctl.py`, `src/common/devloop.lua`), the GitHub tooling, the
   Windows session's Composer automation (`tools/composer/`), and the
   process documents listed in [`README.md`](README.md).
-- **The v1 driver** (#2, pull request #6), `src/vizio_smartcast/`:
+- **The v1 driver** (#2, pull request #6), `src/vizio_e65_e1/`:
   - `driver.xml`: the `tv` proxy on binding 5001, the connections (HDMI 1
     to 4 and Component in, Optical, HDMI ARC and Analog out, the room),
     the capabilities, the icons, minimum OS 3.3.0, and the properties,
@@ -85,8 +85,8 @@ screen.
 ## What is open
 
 Every open item is a GitHub issue on
-[corytron/c4-vizio-smartcast](https://github.com/corytron/c4-vizio-smartcast/issues),
-on project board 6 "Vizio SmartCast driver".
+[corytron/c4-vizio-e65-e1](https://github.com/corytron/c4-vizio-e65-e1/issues),
+on project board 6 "Vizio E65-E1 driver".
 
 - **#2, v1**, carried by pull request #6 (open).
 - **The hardware session**, when the owner is at the TV, one step at a
@@ -128,7 +128,7 @@ on project board 6 "Vizio SmartCast driver".
 
 - The driver talks to the TV's local HTTPS API only: no cloud, no VIZIO
   account, and IR never as the primary control.
-- One package, `vizio_smartcast.c4z`; Composer name "VIZIO SmartCast TV",
+- One package, `vizio_e65_e1.c4z`; Composer name "VIZIO E65-E1",
   manufacturer "VIZIO", creator "corytron (community)".
 - v1's decisions ([`v1-design.md`](v1-design.md) section 1) stand until
   the owner reverses one in #7: the `tv` proxy as the only proxy, the

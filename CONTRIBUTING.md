@@ -81,8 +81,8 @@ optional.
   (`tools/gh-discussion.py`, `tools/deploy.py`) refuse the same kinds of
   data, and GitHub's secret scanning with push protection is on as well.
 - **Logos, badges or trade dress** of VIZIO or Snap One, and any wording
-  that suggests affiliation, certification or endorsement. "For VIZIO
-  SmartCast TVs" describes compatibility and is the phrasing to use.
+  that suggests affiliation, certification or endorsement. "For the VIZIO
+  E65-E1" describes compatibility and is the phrasing to use.
 
 ## Conventions
 
@@ -110,7 +110,7 @@ optional.
   placeholder. Every change of behaviour comes with a spec; `busted tests` stays
   green.
 - **One build for every package.** `tools/build.sh` builds one package per
-  `src/*/driver.xml` (one today, `vizio_smartcast.c4z`), stages
+  `src/*/driver.xml` (one today, `vizio_e65_e1.c4z`), stages
   `src/common/` into it as `common/` (release builds without the
   development modules) and stamps every package with the same build number
   (the commit count).
@@ -121,7 +121,7 @@ optional.
   and a device moves to it by a written cutover, never by an update. Never
   declare `<replaces>`.
 - **Texts users read.** Property texts and status lines are part of the
-  contract: the manual (`src/vizio_smartcast/www/documentation.html`, the
+  contract: the manual (`src/vizio_e65_e1/www/documentation.html`, the
   driver's Documentation tab) quotes them. A change to one changes the
   manual too, and `docs/status.md` records what now runs.
 - **Automation needs a contract first.** Anything that acts on its own over
@@ -220,8 +220,8 @@ enforces (`--require-hashes`).
 - For anything bigger than a typo, an issue comes first; the pull request
   says `Closes #N`.
 - `tools/check.sh` passes (CI runs the same checks with `--strict`) and
-  `tools/build.sh` builds `vizio_smartcast.c4z`.
-- The manual (`src/vizio_smartcast/www/documentation.html`) and
+  `tools/build.sh` builds `vizio_e65_e1.c4z`.
+- The manual (`src/vizio_e65_e1/www/documentation.html`) and
   `docs/status.md` are updated if behaviour or a text changed.
 - A change to what the driver does, or to what its documentation says, adds
   a line under `## Unreleased` in `CHANGELOG.md`, written for owners and
@@ -276,7 +276,7 @@ version, the TV's model and firmware version, how it is set up, the
 property texts, the Lua output), with your addresses and the TV's
 identifiers replaced by the placeholders above and no auth token.
 Questions go to
-[Discussions](https://github.com/corytron/c4-vizio-smartcast/discussions).
+[Discussions](https://github.com/corytron/c4-vizio-e65-e1/discussions).
 For something security-sensitive, use GitHub's private vulnerability
 reporting on this repository ([SECURITY.md](SECURITY.md)) instead of opening
 a public issue. Everyone taking part follows the

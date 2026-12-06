@@ -1447,7 +1447,7 @@ class NotesTest(CliCase):
         self.assertNotIn("codename", out.lower())
         self.assertIn("- Keypad LEDs follow an input chosen on the remote,\n  also after the TV restarts (#302).", out)
         self.assertIn(
-            '[1.0 "Example", build 349 (2026-10-25)](https://github.com/corytron/c4-vizio-smartcast/releases/tag/v1.0)',
+            '[1.0 "Example", build 349 (2026-10-25)](https://github.com/corytron/c4-vizio-e65-e1/releases/tag/v1.0)',
             out,
         )
         self.assertNotIn("build 259", out)  # no history: prereleases are not in CHANGELOG.md

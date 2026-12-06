@@ -36,7 +36,7 @@ OTHER_COMMIT = "c" * 40
 AT = "2026-12-02T21:04:00-05:00"
 APPROVAL = "The owner's standing approval covers this install: act without asking again."
 REBOOT = "the devices run the new code only after the owner reboots the controller from System Manager"
-DRIVER = "vizio_smartcast.c4z"
+DRIVER = "vizio_e65_e1.c4z"
 # A second driver, invented for the tests: nothing in deploy.py counts the packages.
 SECOND = "vizio_soundbar.c4z"
 # Release v1.0, build 42: the one driver of today.
@@ -46,7 +46,7 @@ PACKAGES = sorted(PACKAGE_BYTES)
 # v1.0 with two drivers (DeployCase.use_two_packages), for what one package cannot show: one of
 # several tampered with, unattested or verified.
 TWO_PACKAGE_BYTES = {DRIVER: b"tv package bytes of a two-driver release", SECOND: b"second package bytes"}
-TWO_DRIVERS = "vizio_smartcast vizio_soundbar"
+TWO_DRIVERS = "vizio_e65_e1 vizio_soundbar"
 # A prerelease that adds the second driver: the package list is the manifest's.
 BETA_TAG = "v1.1-beta.1"
 BETA_BUILD = 57
@@ -166,7 +166,7 @@ def house_text(**overrides):
         "environment": "house",
         "release": "v1.0",
         "build": str(BUILD),
-        "drivers": "vizio_smartcast",
+        "drivers": "vizio_e65_e1",
         "debug_mode": "Off",
     }
     for key, value in overrides.items():
@@ -567,7 +567,7 @@ class ParseHouseTest(unittest.TestCase):
             "environment: house\n"
             "release: none            # no build of this driver is installed yet (nothing to deploy)\n"
             "build: none\n"
-            "drivers: vizio_smartcast\n"
+            "drivers: vizio_e65_e1\n"
             "debug_mode: Off\n"
         )
         self.assertEqual(
@@ -576,7 +576,7 @@ class ParseHouseTest(unittest.TestCase):
                 "environment": "house",
                 "release": "none",
                 "build": "none",
-                "drivers": "vizio_smartcast",
+                "drivers": "vizio_e65_e1",
                 "debug_mode": "Off",
             },
         )
@@ -588,7 +588,7 @@ class ParseHouseTest(unittest.TestCase):
             "environment: house\n"
             "release: v1.0        # the GitHub release whose assets are installed\n"
             "build: 42           # the build number its packages carry\n"
-            "drivers: vizio_smartcast\n"
+            "drivers: vizio_e65_e1\n"
             "\n"
             'debug_mode: "Off"\n'
         )
@@ -669,10 +669,10 @@ class ValidateHouseTest(unittest.TestCase):
             # their form: driver names, each once.
             "drivers": [
                 "",
-                "vizio_smartcast vizio_smartcast",
-                "vizio_smartcast.c4z",
-                "vizio_smartcast ../vizio_soundbar",
-                "-vizio_smartcast",
+                "vizio_e65_e1 vizio_e65_e1",
+                "vizio_e65_e1.c4z",
+                "vizio_e65_e1 ../vizio_soundbar",
+                "-vizio_e65_e1",
             ],
             "debug_mode": ["On", "off", ""],
         }
@@ -839,11 +839,11 @@ class VerificationTest(unittest.TestCase):
         path = os.path.join(self.dir, "manifest.json")
         for packages in (
             {},
-            {"../vizio_smartcast.c4z": good},
-            {"sub/vizio_smartcast.c4z": good},
-            {"vizio_smartcast.zip": good},
+            {"../vizio_e65_e1.c4z": good},
+            {"sub/vizio_e65_e1.c4z": good},
+            {"vizio_e65_e1.zip": good},
             {".c4z": good},
-            {"-vizio_smartcast.c4z": good},
+            {"-vizio_e65_e1.c4z": good},
             {"vizio smartcast.c4z": good},
         ):
             with self.subTest(packages=packages):
@@ -870,14 +870,14 @@ class VerificationTest(unittest.TestCase):
         self.assertIn("SHA256SUMS.txt lists vizio_smarthub.c4z, which manifest.json does not", str(ctx.exception))
 
     def test_check_drivers(self):
-        house = deploy.parse_house(house_text(drivers="vizio_soundbar vizio_smartcast"))
+        house = deploy.parse_house(house_text(drivers="vizio_soundbar vizio_e65_e1"))
         deploy.check_drivers(house, manifest_for(packages=TWO_PACKAGE_BYTES), "v1.0")  # the order does not matter
         with self.assertRaises(deploy.DeployError) as ctx:
             deploy.check_drivers(deploy.parse_house(house_text()), manifest_for(packages=BETA_PACKAGE_BYTES), BETA_TAG)
         self.assertEqual(
             str(ctx.exception),
-            "deploy/house.yaml names the drivers vizio_smartcast, but the release v1.1-beta.1 carries "
-            "vizio_smartcast.c4z, vizio_soundbar.c4z (manifest.json): drivers: must name exactly the release's "
+            "deploy/house.yaml names the drivers vizio_e65_e1, but the release v1.1-beta.1 carries "
+            "vizio_e65_e1.c4z, vizio_soundbar.c4z (manifest.json): drivers: must name exactly the release's "
             "packages",
         )
 
@@ -1131,18 +1131,17 @@ class StartTest(DeployCase):
         self.assertEqual(brief.count("Invoke-WebRequest"), 1)
         self.assertIn("Get-FileHash", brief)
         self.assertIn(
-            "Fetch the release's package (vizio_smartcast.c4z) into `C:\\c4-vizio\\drivers\\v1.0\\` and check its "
-            "sha256:",
+            "Fetch the release's package (vizio_e65_e1.c4z) into `C:\\c4-vizio\\drivers\\v1.0\\` and check its sha256:",
             brief,
         )
         self.assertIn(
-            '1. Driver ▸ "Add or Update Driver or Agent…"; pick `vizio_smartcast.c4z` in '
+            '1. Driver ▸ "Add or Update Driver or Agent…"; pick `vizio_e65_e1.c4z` in '
             "`C:\\c4-vizio\\drivers\\v1.0\\`. Composer updates every existing device of this driver in place.",
             brief,
         )
         self.assertIn("no LAN address, no MAC address, no TV identity and no auth token.", brief)
         self.assertIn(
-            "- Every device's `Driver Version` = 42 (every device of the driver vizio_smartcast); name any device "
+            "- Every device's `Driver Version` = 42 (every device of the driver vizio_e65_e1); name any device "
             "that shows another value. A value that ends in `-dev` (42-dev) is a development build, not this "
             "release: report it.",
             brief,
@@ -1284,12 +1283,12 @@ class StartTest(DeployCase):
         )
         # Two packages: both named, both fetched, both picked at once.
         self.assertIn(
-            "Fetch the 2 packages of the release (vizio_smartcast.c4z and vizio_soundbar.c4z) into "
+            "Fetch the 2 packages of the release (vizio_e65_e1.c4z and vizio_soundbar.c4z) into "
             "`C:\\c4-vizio\\drivers\\v1.0\\` and check every sha256:",
             brief,
         )
         self.assertIn("pick both files from `C:\\c4-vizio\\drivers\\v1.0\\` at once", brief)
-        self.assertIn("(every device of the drivers vizio_smartcast and vizio_soundbar)", brief)
+        self.assertIn("(every device of the drivers vizio_e65_e1 and vizio_soundbar)", brief)
         self.assertEqual(brief.count("Invoke-WebRequest"), 2)
 
     def test_start_refuses_a_tag_whose_commit_is_off_main(self):
@@ -1327,7 +1326,7 @@ class StartTest(DeployCase):
     def test_start_refuses_an_attestation_another_workflow_signed(self):
         digest = sha(PACKAGE_BYTES[DRIVER])
         self.gh.verify_failures[digest] = (
-            "Loaded digest sha256:%s for file://vizio_smartcast.c4z\n✗ Verification failed\n"
+            "Loaded digest sha256:%s for file://vizio_e65_e1.c4z\n✗ Verification failed\n"
             'Error: verifying with issuer "sigstore.dev": certificate SAN '
             "https://github.com/octo/vizio/.github/workflows/scorecard.yml@refs/heads/main does not match" % digest
         )
@@ -1930,7 +1929,7 @@ class StatusTest(DeployCase):
     def test_validate_online(self):
         code, out, err = self.run_main("validate", "--online")
         self.assertEqual(code, 0, err)
-        self.assertIn("valid (v1.0 build 42; drivers vizio_smartcast, debug_mode Off)", out)
+        self.assertIn("valid (v1.0 build 42; drivers vizio_e65_e1, debug_mode Off)", out)
         self.assertIn("manifest.json build 42 matches", out)
         self.write_house(build="40")
         code, out, err = self.run_main("validate", "--online")
@@ -1945,7 +1944,7 @@ class StatusTest(DeployCase):
         self.write_no_release()
         code, out, err = self.run_main("validate")
         self.assertEqual(code, 0, err)
-        self.assertIn("valid (release none: no release installed yet; drivers vizio_smartcast, debug_mode Off)", out)
+        self.assertIn("valid (release none: no release installed yet; drivers vizio_e65_e1, debug_mode Off)", out)
         code, out, err = self.run_main("validate", "--online")
         self.assertEqual(code, 0, err)
         self.assertIn("release none: no release named, nothing to check online", out)
@@ -2186,7 +2185,7 @@ class PrereleaseTest(DeployCase):
         code, out, err = self.run_main("validate", "--online")
         self.assertEqual(code, 0, err)
         self.assertIn("release v1.1-beta.1: manifest.json build 57 matches", out)
-        self.assertIn("vizio_smartcast.c4z, vizio_soundbar.c4z", out)
+        self.assertIn("vizio_e65_e1.c4z, vizio_soundbar.c4z", out)
 
     def test_start_install_and_done(self):
         issue = self.gh.add_issue(self.TITLE)
@@ -2214,12 +2213,12 @@ class PrereleaseTest(DeployCase):
             self.assertIn("    '%s' = '%s'" % (name, sha(data)), brief)
             self.assertIn("- %s: provenance verified, signed by" % name, brief)
         self.assertIn(
-            "Fetch the 2 packages of the release (vizio_smartcast.c4z and vizio_soundbar.c4z)",
+            "Fetch the 2 packages of the release (vizio_e65_e1.c4z and vizio_soundbar.c4z)",
             brief,
         )
         self.assertIn("pick both files from `C:\\c4-vizio\\drivers\\v1.1-beta.1\\` at once", brief)
         self.assertIn(
-            "`Driver Version` = 57 (every device of the drivers vizio_smartcast and vizio_soundbar)",
+            "`Driver Version` = 57 (every device of the drivers vizio_e65_e1 and vizio_soundbar)",
             brief,
         )
         self.assertIn(APPROVAL, brief)
@@ -2243,16 +2242,16 @@ class PrereleaseTest(DeployCase):
         with open(self.beta_file("BRIEF.md"), encoding="utf-8") as handle:
             brief = handle.read()
         self.assertIn(
-            "Fetch the 3 packages of the release (vizio_smartcast.c4z, vizio_smarthub.c4z and vizio_soundbar.c4z)",
+            "Fetch the 3 packages of the release (vizio_e65_e1.c4z, vizio_smarthub.c4z and vizio_soundbar.c4z)",
             brief,
         )
         self.assertIn("pick all 3 files from `C:\\c4-vizio\\drivers\\v1.1-beta.1\\` at once", brief)
 
     def test_start_refuses_drivers_that_are_not_the_releases(self):
         for drivers in (
-            "vizio_smartcast",
-            "vizio_smartcast vizio_soundbar vizio_smarthub",
-            "vizio_smartcast vizio_theater",
+            "vizio_e65_e1",
+            "vizio_e65_e1 vizio_soundbar vizio_smarthub",
+            "vizio_e65_e1 vizio_theater",
         ):
             with self.subTest(drivers=drivers):
                 self.write_house(release=BETA_TAG, build=str(BETA_BUILD), drivers=drivers)
@@ -2260,19 +2259,19 @@ class PrereleaseTest(DeployCase):
                 code, out, err = self.run_main("start")
                 self.assertEqual(code, 1)
                 self.assertIn("deploy/house.yaml names the drivers %s, but" % " ".join(sorted(drivers.split())), err)
-                self.assertIn("v1.1-beta.1 carries vizio_smartcast.c4z, vizio_soundbar.c4z", err)
+                self.assertIn("v1.1-beta.1 carries vizio_e65_e1.c4z, vizio_soundbar.c4z", err)
                 downloads = [args for args, _ in self.gh.calls[before:] if args[:2] == ["release", "download"]]
                 self.assertEqual(len(downloads), 1, "only manifest.json and SHA256SUMS.txt are downloaded")
         self.assertEqual(self.gh.api_calls("POST", "deployments"), [])
 
     def test_online_checks_refuse_drivers_that_are_not_the_releases(self):
-        self.write_house(release=BETA_TAG, build=str(BETA_BUILD), drivers="vizio_smartcast")
+        self.write_house(release=BETA_TAG, build=str(BETA_BUILD), drivers="vizio_e65_e1")
         self.assertEqual(self.run_main("validate")[0], 0)  # offline only the form is checked
         for argv in (("validate", "--online"), ("drift",), ("drift", "--issue")):
             with self.subTest(argv=argv):
                 code, out, err = self.run_main(*argv)
                 self.assertEqual(code, 1)
-                self.assertIn("names the drivers vizio_smartcast, but the release v1.1-beta.1", err)
+                self.assertIn("names the drivers vizio_e65_e1, but the release v1.1-beta.1", err)
         self.assertEqual(self.gh.calls_matching("issue"), [])
 
     def test_drift_issue_names_the_prerelease(self):

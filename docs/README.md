@@ -14,7 +14,7 @@ win.
 
 The owner's manual is not here but in the driver, as its Documentation tab
 in Composer:
-[`src/vizio_smartcast/www/documentation.html`](../src/vizio_smartcast/www/documentation.html)
+[`src/vizio_e65_e1/www/documentation.html`](../src/vizio_e65_e1/www/documentation.html)
 (written from the v1 contract, #2; what still waits for a check on the TV
 or in Composer is marked "Not yet verified" there). What each release
 changed is in [`CHANGELOG.md`](../CHANGELOG.md); the working rules of the

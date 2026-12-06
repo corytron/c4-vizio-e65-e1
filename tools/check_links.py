@@ -20,7 +20,7 @@ and GitHub's tables and bare https:// links.
 A link is broken when
   - its target is not a file or folder git tracks. A relative target is taken from the linking
     file's folder; in Markdown a leading / is the root of the repository, as on GitHub. A link to
-    this repository on github.com, https://github.com/corytron/c4-vizio-smartcast/(blob|tree|raw)/
+    this repository on github.com, https://github.com/corytron/c4-vizio-e65-e1/(blob|tree|raw)/
     main/<path>, is checked as the local <path>; other http, https and mailto links (the Hue project's
     and the other sibling projects' among them) are not checked (there is no network);
   - its #anchor names no place in the target: in a Markdown file a heading, by GitHub's slug rules
@@ -67,7 +67,7 @@ import urllib.parse
 EXIT_OK, EXIT_BROKEN, EXIT_USAGE = 0, 1, 2
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPOSITORY = "corytron/c4-vizio-smartcast"
+REPOSITORY = "corytron/c4-vizio-e65-e1"
 START = "README.md"
 MANUALS = "src/*/www/documentation.html"
 

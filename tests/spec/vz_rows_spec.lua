@@ -440,7 +440,7 @@ describe("vz.rows", function()
 				GetDeviceID = function() return 9020 end,
 				GetBoundConsumerDevices = function(_, id, binding)
 					seen[#seen + 1] = { id, binding }
-					return { [PROXY] = "VIZIO SmartCast TV" }
+					return { [PROXY] = "VIZIO E65-E1" }
 				end,
 				GetBoundProviderDevice = function(_, proxy, binding)
 					seen[#seen + 1] = { proxy, binding }

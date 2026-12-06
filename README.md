@@ -1,32 +1,31 @@
 <!-- Ported from corytron/c4-appletv-companion@8d4845c README.md -->
 
-# Control4 VIZIO SmartCast TV driver
+# Control4 VIZIO E65-E1 driver
 
-[![CI](https://github.com/corytron/c4-vizio-smartcast/actions/workflows/ci.yml/badge.svg)](https://github.com/corytron/c4-vizio-smartcast/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/corytron/c4-vizio-smartcast/badge)](https://scorecard.dev/viewer/?uri=github.com/corytron/c4-vizio-smartcast)
+[![CI](https://github.com/corytron/c4-vizio-e65-e1/actions/workflows/ci.yml/badge.svg)](https://github.com/corytron/c4-vizio-e65-e1/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/corytron/c4-vizio-e65-e1/badge)](https://scorecard.dev/viewer/?uri=github.com/corytron/c4-vizio-e65-e1)
 [![Changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-blue)](CHANGELOG.md)
-[![License](https://img.shields.io/github/license/corytron/c4-vizio-smartcast)](LICENSE)
+[![License](https://img.shields.io/github/license/corytron/c4-vizio-e65-e1)](LICENSE)
 
 **Documents:** [Changelog](CHANGELOG.md) · [Current state](docs/status.md) ·
 [Design notes](docs/README.md) ·
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
 [Code of conduct](CODE_OF_CONDUCT.md) · [License](LICENSE) and [notice](NOTICE)
 
-> **Work in progress towards a first beta, not yet tested on a TV.** There
-> is no release, not even a beta for testers, so do not install anything
-> from this repository yet. Version 1 was researched and built on
-> 2026-12-05 ([#2](https://github.com/corytron/c4-vizio-smartcast/issues/2),
-> pull request [#6](https://github.com/corytron/c4-vizio-smartcast/pull/6))
-> and is tested only against an imitation of the TV and of Control4; the
-> checks on the author's TV and controller come next, then a first beta.
-> [`docs/status.md`](docs/status.md) says where it stands.
+> **Work in progress towards a first beta.** There is no release yet, not
+> even a beta for testers. Version 1 was researched and built on
+> 2026-12-05 ([#2](https://github.com/corytron/c4-vizio-e65-e1/issues/2),
+> pull request [#6](https://github.com/corytron/c4-vizio-e65-e1/pull/6))
+> and checked on the author's E65-E1 and controller on 2026-12-06; a first
+> beta comes next. [`docs/status.md`](docs/status.md) says where it stands.
 
-A Control4 DriverWorks driver for **VIZIO SmartCast TVs**, meant to be the
-best VIZIO SmartCast driver ever made, free and open source, replacing paid
-drivers. It talks to the TV over the TV's own API on the local network
-(HTTPS), so that Control4 can turn the TV on and off, switch its inputs and
-set its volume, and can show what the TV is really doing. The first target
-is a 2017 VIZIO E65-E1. One `.c4z` package, `vizio_smartcast.c4z`.
+A Control4 DriverWorks driver for the **VIZIO E65-E1**, the 2017 65-inch
+SmartCast TV: the best driver ever made for it, free and open source,
+replacing paid drivers. It talks to the TV over the TV's own API on the
+local network (HTTPS), so that Control4 can turn the TV on and off, switch
+its inputs and set its volume, and can show what the TV is really doing.
+Every behaviour is checked on a real E65-E1. One `.c4z` package,
+`vizio_e65_e1.c4z`.
 Everything stays on the local network: no cloud account and no internet
 access are involved.
 
@@ -40,12 +39,12 @@ not affiliated with, endorsed by or supported by VIZIO or Snap One
 What version 1 does, as its contract
 ([`docs/v1-design.md`](docs/v1-design.md)) settles it; the driver's
 Documentation tab in Composer
-([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html))
+([`src/vizio_e65_e1/www/documentation.html`](src/vizio_e65_e1/www/documentation.html))
 is the full manual for owners and dealers. **Not yet verified on
 hardware:** the driver is tested against an imitation of the TV and of
 Control4, and the checks on the author's TV and controller are still to
 come
-([what waits for them](src/vizio_smartcast/www/documentation.html#notyet)).
+([what waits for them](src/vizio_e65_e1/www/documentation.html#notyet)).
 
 **In Control4** the device is a TV (Control4's `tv` proxy), in rooms,
 Navigators and programming like Control4's own TV drivers:
@@ -103,20 +102,19 @@ power toggle; it never changes the TV's settings, picks a source, or turns
 a room on or off by itself; a start-up or an update sends the TV nothing
 that changes it.
 
-**Which TVs:** VIZIO SmartCast TVs with the SmartCast interface on port
-7345, from 2016 sets on firmware from the March 2018 update onwards to
-current models. Written for the author's 2017 E65-E1, where it is first
-checked; other models are expected to work, since the driver measures what
-each TV offers. Control4 OS 3.3.0 or newer.
+**Which TVs:** the VIZIO E65-E1 (2017, SmartCast). It is the only model
+the driver is made and tested for. Other SmartCast sets of 2016 to 2018
+speak the same API and may work, since the driver measures what each TV
+offers, but nothing is promised for them. Control4 OS 3.3.0 or newer.
 
 ## Status and compatibility
 
-Version 1 is built and tested against an imitation of the TV and of
-Control4, but does not run on any TV or controller yet: the first checks on
-the author's TV and controller come before a first beta.
+Version 1 is built, tested against an imitation of the TV and of
+Control4, and checked on the author's E65-E1 and OS 3.4.3 controller; a
+first beta comes next.
 [`docs/status.md`](docs/status.md) is the one-page current state: what the
 house runs, what this repository has built, and what is open. Every open
-item is an [issue](https://github.com/corytron/c4-vizio-smartcast/issues);
+item is an [issue](https://github.com/corytron/c4-vizio-e65-e1/issues);
 what each release changed will be in the [changelog](CHANGELOG.md).
 
 ### What you need
@@ -128,13 +126,10 @@ testing on hardware may still change it:
   Pro. The driver declares 3.3.0 as its minimum: everything it uses is
   older except the order of its actions (`sort_order`), which came with
   3.3.0. The author's controller runs OS 3.4.3; OS 4.x is not yet tested.
-- A VIZIO SmartCast TV with the SmartCast interface on port 7345 (2016 sets
-  on firmware from the March 2018 update onwards, and later sets), on the
-  controller's network segment (across a router only with a typed address,
-  without following or Wake-on-LAN), on Ethernet (best) or Wi-Fi, set to the
-  **Quick Start** power mode so that it can be switched on over the
-  network. The driver is first checked on the author's 2017 E65-E1; other
-  models are expected to work.
+- A VIZIO E65-E1 on the controller's network segment (across a router
+  only with a typed address, without following or Wake-on-LAN), on
+  Ethernet (best) or Wi-Fi, best set to the **Quick Start** power mode (in
+  Eco mode it is woken by Wake-on-LAN).
 - No internet access and no VIZIO account.
 
 ### Limits
@@ -146,7 +141,7 @@ system first and keep a Composer backup.
 ## Download
 
 There is nothing to download yet. Once there is, the releases will be on the
-[Releases page](https://github.com/corytron/c4-vizio-smartcast/releases),
+[Releases page](https://github.com/corytron/c4-vizio-e65-e1/releases),
 and the newest one, marked **Latest**, will be the one to install.
 
 ### What a release contains
@@ -157,7 +152,7 @@ the repository's Release workflow
 ([`release.yml`](.github/workflows/release.yml)) from `main`, never by hand,
 and carries the driver and four more files:
 
-- `vizio_smartcast.c4z`: the driver.
+- `vizio_e65_e1.c4z`: the driver.
 - `SHA256SUMS.txt`: the package's checksum.
 - `manifest.json`: what was built: `tag` and `version`, `build`, `commit`,
   `built_at`, `dev` (`false` in a release), and the package's `sha256` and
@@ -179,8 +174,8 @@ newer:
 
 ```sh
 sha256sum -c SHA256SUMS.txt
-gh attestation verify vizio_smartcast.c4z --repo corytron/c4-vizio-smartcast \
-  --signer-workflow corytron/c4-vizio-smartcast/.github/workflows/release.yml
+gh attestation verify vizio_e65_e1.c4z --repo corytron/c4-vizio-e65-e1 \
+  --signer-workflow corytron/c4-vizio-e65-e1/.github/workflows/release.yml
 ```
 
 The first command checks the file against its checksum; the second confirms
@@ -199,13 +194,13 @@ Prereleases for testers (`X.Y-beta.N`) will be on the same Releases page,
 marked **Pre-release**, and may come before 1.0. They are never **Latest**
 and their tags never move. Their notes will say how to install one, how to
 go back, and how to report with the
-[Beta feedback form](https://github.com/corytron/c4-vizio-smartcast/issues/new?template=beta-feedback.yml).
+[Beta feedback form](https://github.com/corytron/c4-vizio-e65-e1/issues/new?template=beta-feedback.yml).
 
 ## Install in Composer Pro
 
 Not yet: there is no release to install ([Download](#download)). The
 driver's **Documentation** tab in Composer
-([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html))
+([`src/vizio_e65_e1/www/documentation.html`](src/vizio_e65_e1/www/documentation.html))
 is the owner's manual: setting up the TV (Quick Start, sound, CEC), adding
 the device and pairing it, its connections, properties, actions and
 programming, and what still waits for a check on hardware. Install and
@@ -229,7 +224,7 @@ effect at once.
 
 - **In Composer.** The device's Documentation tab is the full manual for
   owners and dealers
-  ([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html)):
+  ([`src/vizio_e65_e1/www/documentation.html`](src/vizio_e65_e1/www/documentation.html)):
   setting up the TV, adding and pairing it, connections and rooms, every
   property, action and programming item, privacy, troubleshooting and
   limits; it ends with the full list of releases.
@@ -244,10 +239,10 @@ effect at once.
 ### Reporting a problem
 
 Questions go to
-[Discussions](https://github.com/corytron/c4-vizio-smartcast/discussions).
+[Discussions](https://github.com/corytron/c4-vizio-e65-e1/discussions).
 Open an issue with the
-[bug report form](https://github.com/corytron/c4-vizio-smartcast/issues/new?template=bug_report.yml),
-or the [Beta feedback form](https://github.com/corytron/c4-vizio-smartcast/issues/new?template=beta-feedback.yml)
+[bug report form](https://github.com/corytron/c4-vizio-e65-e1/issues/new?template=bug_report.yml),
+or the [Beta feedback form](https://github.com/corytron/c4-vizio-e65-e1/issues/new?template=beta-feedback.yml)
 for a prerelease. They ask for the **Driver Version**, the Control4 OS
 version, the TV's model and firmware version, how it is set up, the texts
 of the driver's status properties, and the relevant lines of the Lua output
@@ -278,7 +273,7 @@ vendored here):
 
 ```sh
 git clone https://github.com/snap-one/drivers-driverpackager ~/c4-tools/drivers-driverpackager
-tools/build.sh          # -> build/vizio_smartcast.c4z and build/manifest.json
+tools/build.sh          # -> build/vizio_e65_e1.c4z and build/manifest.json
 tools/build.sh --dev    # development build: dev loop, Lua command window, the dev key; never install or share it as production
 ```
 
@@ -306,7 +301,7 @@ their tools.
 src/common/             the author's shared Lua modules (log, num, dispatch, mdns; devloop for
                         development builds only), staged into the package as common/; build.sh
                         adds build_version.lua, and the dev key to a development build
-src/vizio_smartcast/    the driver: driver.lua (the wiring), driver.xml (the tv proxy, connections,
+src/vizio_e65_e1/    the driver: driver.lua (the wiring), driver.xml (the tv proxy, connections,
                         capabilities, properties, actions, programming), www/ (the Documentation
                         tab and the icons) and vz/, its modules: the SmartCast client (proto,
                         keys, apps, client, queue, poller), finding the TV (mdns, discovery,
@@ -363,7 +358,7 @@ repository ([`docs/cicd-gitops-design.md`](docs/cicd-gitops-design.md)):
    driver is meant for the house yet. Changing it is a pull request of its
    own.
 4. The `house` environment on the repository's
-   [Environments page](https://github.com/corytron/c4-vizio-smartcast/deployments/house)
+   [Environments page](https://github.com/corytron/c4-vizio-e65-e1/deployments/house)
    records what was actually installed. A workflow compares the two and keeps
    one issue labelled `deploy` open while they differ.
 5. `python3 tools/deploy.py start` downloads the release, verifies the

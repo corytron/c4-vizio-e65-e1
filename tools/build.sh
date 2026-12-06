@@ -2,7 +2,7 @@
 # Ported from corytron/c4-appletv-companion@8d4845c tools/build.sh.
 #
 # Build one build/<driver>.c4z per src/<driver>/driver.xml (today
-# vizio_smartcast alone) with Control4's dp3 packager. That directory list is the one list of
+# vizio_e65_e1 alone) with Control4's dp3 packager. That directory list is the one list of
 # the packages (docs/prerelease-design.md, section 2): build/manifest.json
 # names them, and the Release workflow and tools/deploy.py read it from there.
 # A second driver is a second src/<driver>/driver.xml, with no change here.
@@ -16,7 +16,7 @@
 #           with tools/serve_install.py, never from build/.
 #
 # The dev key (docs/dev-loop.md, "Security") is the file tools/devserver.py
-# uses: ~/.config/c4-vizio-smartcast/devkey, or $C4_VZ_DEVKEY_FILE;
+# uses: ~/.config/c4-vizio-e65-e1/devkey, or $C4_VZ_DEVKEY_FILE;
 # created on first use. It is written into the stage of a dev build only and
 # removed from it once packed; the dev packages are written 0600, since
 # whoever holds one holds the key. The key is never printed or put on a

@@ -12,5 +12,5 @@
 environment: house
 release: none
 build: none
-drivers: vizio_smartcast
+drivers: vizio_e65_e1
 debug_mode: Off

@@ -10,9 +10,9 @@
 --
 -- Polling side (devloop.start): a device whose Dev Server property holds the
 -- host:port of tools/devserver.py polls that plain-HTTP server for its own
--- source tree, the one named after its driver file (vizio_smartcast.c4z
--- polls for vizio_smartcast, which the server reads from
--- src/vizio_smartcast with src/common as common/). One repeating timer
+-- source tree, the one named after its driver file (vizio_e65_e1.c4z
+-- polls for vizio_e65_e1, which the server reads from
+-- src/vizio_e65_e1 with src/common as common/). One repeating timer
 -- drives each tick as a chain of C4:url transfers, each started from the
 -- previous one's OnDone:
 --   GET /manifest?tree=<own> -> (GET /bundle?tree=<own>, verify, reload, POST /report) ->
@@ -542,8 +542,8 @@ local function snapshot()
 	return out
 end
 
--- Which tree a driver file is: its name without .c4z (vizio_smartcast.c4z
--- -> "vizio_smartcast"), the directory under src/ that tools/build.sh packs it
+-- Which tree a driver file is: its name without .c4z (vizio_e65_e1.c4z
+-- -> "vizio_e65_e1"), the directory under src/ that tools/build.sh packs it
 -- from and the name tools/devserver.py serves it under. A path before the
 -- name is ignored; nil for anything else.
 local function tree_of_file(file)
@@ -1322,7 +1322,7 @@ function devloop.light_version()
 	return devloop.tree_version("light")
 end
 
--- This driver's tree: "vizio_smartcast" for vizio_smartcast.c4z; nil when
+-- This driver's tree: "vizio_e65_e1" for vizio_e65_e1.c4z; nil when
 -- the driver file name says nothing usable.
 function devloop.own_tree()
 	return tree_of_file(driver_file())

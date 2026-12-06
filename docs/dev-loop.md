@@ -51,7 +51,7 @@ controller polls this VM and no property can turn the loop on.
 3. Install the dev `.c4z` through the Windows session the way `CLAUDE.md`
    (Deploy) describes an install that bypasses
    [`tools/deploy.py`](../tools/deploy.py): `python3 -I
-   tools/serve_install.py build/vizio_smartcast.c4z` copies only that
+   tools/serve_install.py build/vizio_e65_e1.c4z` copies only that
    file into a temporary folder under a random path, serves it on port 8098
    of this VM's LAN address, prints the URL, the sha256 and the PowerShell
    for the brief, stops once it has been downloaded (or after 30 minutes)
@@ -97,7 +97,7 @@ a dev device sits in a scratch room, never in the room the TV serves.
   plain HTTP on one address (`--bind`, by default the VM's LAN address;
   every address only with `--bind 0.0.0.0`) and one port (`--port`, default
   8084). It serves one tree per `src/<driver>/driver.xml` it finds at
-  start, named after the directory (today `vizio_smartcast`): that
+  start, named after the directory (today `vizio_e65_e1`): that
   directory's `.lua` and `.xml` files under the paths its `.c4z` uses, with
   `src/common/*.lua` mounted as `common/`. A file named `devkey.lua`,
   hidden files and everything else (the manual, icons) are never served; a
@@ -119,7 +119,7 @@ a dev device sits in a scratch room, never in the room the TV serves.
   side. Both sides pin the same signing vectors, so they cannot drift apart.
 - The driver's hook: a few lines of its `driver.lua` and the `Dev Server`
   row of its `driver.xml` ([The driver hook](#the-driver-hook)).
-- The dev key: `~/.config/c4-vizio-smartcast/devkey` on the VM, outside
+- The dev key: `~/.config/c4-vizio-e65-e1/devkey` on the VM, outside
   the repository, and `common/devkey.lua` inside each dev package
   ([The dev key](#the-dev-key)).
 - The dev-loop regression pass, `tools/regress.sh`, comes with the v1
@@ -319,7 +319,7 @@ ported yet.
   project, hardware]*); timers and `OnDone` callbacks are safe, and every
   step of the chain starts from the previous one's `OnDone`.
 - A bundle that does not verify, or is signed for another tree, is refused
-  (`devloop: vizio_smartcast bundle <version> refused: signature
+  (`devloop: vizio_e65_e1 bundle <version> refused: signature
   mismatch`, once per version, and a `refused` report); nothing is torn
   down. That version is fetched again at most every 60 s, silently; a
   `reload` command forgets the refusals at once.
@@ -385,9 +385,9 @@ mechanism in full.
 ```
 tools/devserver.py --quiet         # once, in the background on the VM; prints its URL and the key fingerprint
 tools/build.sh --dev               # the dev .c4z for the one-time Composer install (it carries the dev key)
-python3 -I tools/serve_install.py build/vizio_smartcast.c4z   # serve it to the Windows session, once
+python3 -I tools/serve_install.py build/vizio_e65_e1.c4z   # serve it to the Windows session, once
 tools/devctl.py status             # is the driver talking to us, which version, does the key match
-# edit src/vizio_smartcast or src/common, then wait ~3 s: the device reloads itself
+# edit src/vizio_e65_e1 or src/common, then wait ~3 s: the device reloads itself
 tools/devctl.py run "Some Action" Key=Value   # prints the command id
 tools/devctl.py wait 7 --timeout 120           # until command_done, then the properties it reported
 tools/devctl.py set "Debug Mode" On
@@ -406,11 +406,11 @@ and where it listens, the last part being the `Dev Server` value.
 local, then the key, the device and the properties of the latest report:
 
 ```
-tree vizio_smartcast
+tree vizio_e65_e1
   running              1f3a9c0b2d4e  (matches local)
   local                1f3a9c0b2d4e
 dev_key                matches the server's (fingerprint 3f9a0c1d2e4b5a6c)
-device                 9020 (vizio_smartcast)
+device                 9020 (vizio_e65_e1)
 last_seen              2s ago
 last_event             heartbeat
 pending                0 command(s)
@@ -477,7 +477,7 @@ the dev key signed, and the key never crosses the wire.
 ### The dev key
 
 - 32 random bytes, written as 64 lowercase hex characters to
-  `~/.config/c4-vizio-smartcast/devkey` (under `$XDG_CONFIG_HOME` when
+  `~/.config/c4-vizio-e65-e1/devkey` (under `$XDG_CONFIG_HOME` when
   that is set; `C4_VZ_DEVKEY_FILE` or `--key-file` name another file),
   outside the repository, and never another project's key file. The first
   `tools/devserver.py` or `tools/build.sh --dev` creates it, mode 0600 in a

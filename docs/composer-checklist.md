@@ -27,7 +27,7 @@ the proxy note's X1 to X5
 ([`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md),
 section 14), each named in the step that settles it. The owner's manual
 says the same from the dealer's side (the driver's Documentation tab,
-[`src/vizio_smartcast/www/documentation.html`](../src/vizio_smartcast/www/documentation.html)).
+[`src/vizio_e65_e1/www/documentation.html`](../src/vizio_e65_e1/www/documentation.html)).
 No build of this driver has been installed yet, so every step is **Open**.
 
 ## Before you start
@@ -79,9 +79,9 @@ so `…000A`), as everywhere in this repository.
 ## A. Install and update
 
 1. Driver » "Add or Update Driver or Agent…", select
-   `vizio_smartcast.c4z` of the release, Open. For an update, expect
+   `vizio_e65_e1.c4z` of the release, Open. For an update, expect
    "Update Succeeded: Drivers or agents were successfully updated:
-   vizio_smartcast.c4z" (the text Composer Pro 3.4.2 shows for the owner's
+   vizio_e65_e1.c4z" (the text Composer Pro 3.4.2 shows for the owner's
    other drivers), and within a minute every device of this driver showing
    the new `Driver Version`; what Composer shows for the first install is
    recorded at the first install. A right-click "Update Driver" is only for
@@ -128,10 +128,10 @@ so `…000A`), as everywhere in this repository.
 ## B. Adding the device and finding the TV
 
 6. **Find and add the device.** In System Design, select Room A; Items ▸
-   Search, `VIZIO`. Expect **VIZIO SmartCast TV**, manufacturer "VIZIO",
+   Search, `VIZIO`. Expect **VIZIO E65-E1**, manufacturer "VIZIO",
    creator "corytron (community)", listed as a TV (record how Composer's
    search lists and tags it). Double-click it into Room A. Expect the
-   device named "VIZIO SmartCast TV" with the driver's own icon in the
+   device named "VIZIO E65-E1" with the driver's own icon in the
    tree (record what it shows); no `[ERROR]` in its Lua tab; its Room
    Selection connection (7000) bound to the room by Composer, and the
    room's end points: record whether Composer made the new device the

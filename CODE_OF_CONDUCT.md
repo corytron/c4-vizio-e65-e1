@@ -8,7 +8,7 @@ and a few plain rules apply to everyone who takes part, me included.
 
 - **Be respectful.** Argue about code, texts and design, not about people.
   No insults, no talking down.
-- **Stay on topic.** This repository is about the VIZIO SmartCast TV driver
+- **Stay on topic.** This repository is about the VIZIO E65-E1 driver
   for Control4: what it does, what it should do, how to build and test it.
   Dealer disputes, hardware shopping and unrelated software belong
   elsewhere.

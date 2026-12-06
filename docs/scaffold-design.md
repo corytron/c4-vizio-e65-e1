@@ -10,12 +10,12 @@ The owner decided on 2026-12-05 that this project, a Control4 DriverWorks driver
 
 | What | Value |
 | --- | --- |
-| Repository | `corytron/c4-vizio-smartcast`, public, Apache-2.0; project board 6 "Vizio SmartCast driver" |
-| Local checkout | `~/projects/c4-vizio-smartcast` |
-| Driver directory, package | `src/vizio_smartcast/` → `build/vizio_smartcast.c4z` (one package; `tools/build.sh` still builds one per `src/*/driver.xml`) |
-| Driver in Composer | name "VIZIO SmartCast TV"; manufacturer "VIZIO"; model "SmartCast TV"; creator "corytron (community)"; no `<replaces>` |
-| Lua module prefixes | `common.` (shared, the owner's own code) and `vz.` (this driver's modules, `src/vizio_smartcast/vz/`) |
-| Dev key | `~/.config/c4-vizio-smartcast/devkey`; environment override `C4_VZ_DEVKEY_FILE`; HMAC domain `c4-vizio-devloop/1` |
+| Repository | `corytron/c4-vizio-e65-e1`, public, Apache-2.0; project board 6 "Vizio E65-E1 driver" |
+| Local checkout | `~/projects/c4-vizio-e65-e1` |
+| Driver directory, package | `src/vizio_e65_e1/` → `build/vizio_e65_e1.c4z` (one package; `tools/build.sh` still builds one per `src/*/driver.xml`) |
+| Driver in Composer | name "VIZIO E65-E1"; manufacturer "VIZIO"; model "E65-E1"; creator "corytron (community)"; no `<replaces>` |
+| Lua module prefixes | `common.` (shared, the owner's own code) and `vz.` (this driver's modules, `src/vizio_e65_e1/vz/`) |
+| Dev key | `~/.config/c4-vizio-e65-e1/devkey`; environment override `C4_VZ_DEVKEY_FILE`; HMAC domain `c4-vizio-devloop/1` |
 | Dev server (`tools/devserver.py`) | port **8084** |
 | Install server (`tools/serve_install.py`) | port **8098** |
 | Screenshot receiver (`tools/collect.py`) | port **8099** |
@@ -72,15 +72,15 @@ The Apple TV project added a lua-openssl lane after its scaffold (its crypto spe
 
 ## 4. The skeleton driver
 
-`src/vizio_smartcast/driver.xml` and `driver.lua`: a combo driver with **no Control4 proxy yet** (its one `<proxy>` entry names the driver itself, as a combo driver's must). The v1 contract decides the proxy and its bindings (the coordinator adds the `tv` proxy); a released driver can never change its proxy, and the skeleton is never released. Like the Apple TV scaffold's skeleton, it loads, starts and stops cleanly; shows `Driver Version` (`<build>` or `<build>-dev`) and `Debug Mode`; has the dev-loop hook (`--dev` builds only) and the Lua command window in dev builds; and has a Documentation tab (`www/documentation.html`, the manual), with the changelog that `tools/build.sh` renders from `CHANGELOG.md` at its bottom. The minimum OS stays 3.3.0 until the v1 contract justifies another. No icons yet: the Apple TV icon generator draws that project's remote and is not ported; this driver's icons are the v1 contract's (crisp low-poly, never pixel art).
+`src/vizio_e65_e1/driver.xml` and `driver.lua`: a combo driver with **no Control4 proxy yet** (its one `<proxy>` entry names the driver itself, as a combo driver's must). The v1 contract decides the proxy and its bindings (the coordinator adds the `tv` proxy); a released driver can never change its proxy, and the skeleton is never released. Like the Apple TV scaffold's skeleton, it loads, starts and stops cleanly; shows `Driver Version` (`<build>` or `<build>-dev`) and `Debug Mode`; has the dev-loop hook (`--dev` builds only) and the Lua command window in dev builds; and has a Documentation tab (`www/documentation.html`, the manual), with the changelog that `tools/build.sh` renders from `CHANGELOG.md` at its bottom. The minimum OS stays 3.3.0 until the v1 contract justifies another. No icons yet: the Apple TV icon generator draws that project's remote and is not ported; this driver's icons are the v1 contract's (crisp low-poly, never pixel art).
 
 ## 5. Ownership
 
-One agent did the port (2026-12-05), with a helper for the seven process documents of `docs/` it lists in §7. Others wrote, at the same time and in the same checkout, the v1 research, edge cases and first modules (`docs/research/*`, `docs/edge-cases-*.md`, `docs/c4-av-guidelines.md`, `docs/smartcast-client-design.md`, `src/vizio_smartcast/vz/`, `src/common/mdns.lua`, their specs, `tools/fakevizio*`); the port neither creates nor edits those, and `docs/README.md` lists them once the coordinator has merged them. No agent runs `git`: the coordinator commits.
+One agent did the port (2026-12-05), with a helper for the seven process documents of `docs/` it lists in §7. Others wrote, at the same time and in the same checkout, the v1 research, edge cases and first modules (`docs/research/*`, `docs/edge-cases-*.md`, `docs/c4-av-guidelines.md`, `docs/smartcast-client-design.md`, `src/vizio_e65_e1/vz/`, `src/common/mdns.lua`, their specs, `tools/fakevizio*`); the port neither creates nor edits those, and `docs/README.md` lists them once the coordinator has merged them. No agent runs `git`: the coordinator commits.
 
 ## 6. Done
 
-`tools/setup-checks.sh` (once), then `tools/check.sh` passes, `tools/build.sh` and `tools/build.sh --dev` each produce `build/vizio_smartcast.c4z`, nothing tracked names an address of the house's LAN, and no Apple TV, AWOL or projector name is left outside the port-origin headers and the table below. Then the coordinator commits, opens the PR, turns on branch protection with the four checks, Discussions, CodeQL default setup and the Scorecard workflow, syncs the labels, and makes the repository public.
+`tools/setup-checks.sh` (once), then `tools/check.sh` passes, `tools/build.sh` and `tools/build.sh --dev` each produce `build/vizio_e65_e1.c4z`, nothing tracked names an address of the house's LAN, and no Apple TV, AWOL or projector name is left outside the port-origin headers and the table below. Then the coordinator commits, opens the PR, turns on branch protection with the four checks, Discussions, CodeQL default setup and the Scorecard workflow, syncs the labels, and makes the repository public.
 
 ## 7. Where each file came from
 
@@ -92,7 +92,7 @@ One agent did the port (2026-12-05), with a helper for the seven process documen
 | `README.md`, `CHANGELOG.md` | AT | Rewritten: not ready yet; `## Unreleased` holds the scaffold (#1) |
 | `NOTICE`, `SECURITY.md` | AT | Rewritten: VIZIO trademarks; trust boundaries of an HTTPS API with a self-signed certificate and a pairing token |
 | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `LICENSE` | AT | Names, the TV instead of the Apple TV |
-| `.busted`, `.luacheckrc`, `ruff.toml`, `.gitignore` | AT | Names (`vz.`; `.busted` resolves `vz.x` to `src/vizio_smartcast/vz/x.lua` and `common.x` to `src/common/x.lua`); `.gitignore` keeps this repository's lines |
+| `.busted`, `.luacheckrc`, `ruff.toml`, `.gitignore` | AT | Names (`vz.`; `.busted` resolves `vz.x` to `src/vizio_e65_e1/vz/x.lua` and `common.x` to `src/common/x.lua`); `.gitignore` keeps this repository's lines |
 | `.gitleaks.toml` | AT | Placeholders of §2; `apple-identity`, `pairing-key` and `pairing-credentials` replaced by `vizio-identity`; `house-subnet` kept; `lan-address` split into `lan-address` and `ip-address` (§2) |
 | `deploy/house.yaml` | AT-scaffold | `release: none` |
 | `.github/CODEOWNERS`, `ISSUE_TEMPLATE/*`, `PULL_REQUEST_TEMPLATE.md`, `actionlint.yaml`, `dependabot.yml`, `release.yml`, `release-notes.md`, `prerelease-notes.md` | AT | Names; the notes' install, going-back and requirements text written for a TV driver |
@@ -101,11 +101,11 @@ One agent did the port (2026-12-05), with a helper for the seven process documen
 | `.github/workflows/ci.yml`, `release.yml` | AT-scaffold | Names, the artifact name; no lua-openssl (§3) |
 | `.github/workflows/drift.yml`, `labels.yml`, `scorecard.yml`, `code-scanning-triage.yml`, `dependabot-auto-merge.yml` | AT | Names |
 | `src/common/devloop.lua`, `dispatch.lua`, `log.lua`, `num.lua` | AT | Names (the HMAC domain, the module prefixes) |
-| `src/vizio_smartcast/driver.xml`, `driver.lua`, `www/documentation.html` | AT-scaffold `src/appletv_companion/` | The skeleton of §4 with this driver's names |
+| `src/vizio_e65_e1/driver.xml`, `driver.lua`, `www/documentation.html` | AT-scaffold `src/appletv_companion/` | The skeleton of §4 with this driver's names |
 | `tests/helpers/fake_c4.lua` | AT | Without the native crypto stand-ins (`install_crypto`, `crypto_available`, `tests/helpers/c4_crypto.lua`), which only lua-openssl backs; module prefixes `common.`, `vz.` |
 | `tests/spec/fake_harness_spec.lua` | AT | Without the crypto block; the skeleton's names and events |
 | `tests/spec/devloop_spec.lua`, `dispatch_spec.lua`, `log_spec.lua`, `num_spec.lua`, `drivers_spec.lua` | AT | Names; `drivers_spec.lua` checks this driver's creator and manufacturer |
-| `tests/spec/vizio_smartcast_driver_spec.lua` | AT-scaffold `tests/spec/appletv_companion_driver_spec.lua` | Names, the dev server's port |
+| `tests/spec/vizio_e65_e1_driver_spec.lua` | AT-scaffold `tests/spec/appletv_companion_driver_spec.lua` | Names, the dev server's port |
 | `tools/build.sh`, `changelog.py`, `check_doc_tabs.py`, `check_links.py`, `code_scanning_issue.py`, `collect.py`, `deploy.py`, `devctl.py`, `devserver.py`, `gh-discussion.py`, `labels_sync.py`, `lua_limits.py`, `serve_install.py`, `requirements-checks.txt` | AT | Names, ports, placeholders; the private-data filters of `deploy.py` and `gh-discussion.py` gain the rules of §2 |
 | `tools/check.sh`, `parallel.py`, `setup-checks.sh` | AT-scaffold | Names; no lua-openssl (§3) |
 | `tools/composer/Composer.psm1`, `Shots.ps1` | AT | Names, `C:\c4-vizio\`, the collect port; `Shots.ps1`'s deny check knows this project's placeholders, the TV's identifiers and its auth token |

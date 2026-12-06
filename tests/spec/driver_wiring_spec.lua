@@ -16,7 +16,7 @@ local fake = require("helpers.fake_c4")
 local log = require("common.log")
 local json = require("dkjson")
 
-local DRIVER = "vizio_smartcast"
+local DRIVER = "vizio_e65_e1"
 local PROXY = 5001
 local TV_IP = "10.0.2.160"
 local OTHER_IP = "10.0.2.161"

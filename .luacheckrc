@@ -17,7 +17,7 @@ read_globals = {
 	"C4SystemEvents",
 }
 
-files["src/vizio_smartcast/driver.lua"] = {
+files["src/vizio_e65_e1/driver.lua"] = {
 	-- DriverWorks entry points are globals the controller calls by name
 	-- (common/dispatch.lua sets ExecuteCommand, ReceivedFromProxy and
 	-- OnPropertyChanged; the driver defines the rest it needs). The v1 driver

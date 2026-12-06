@@ -3,7 +3,7 @@
 -- its driver.xml and Documentation tab, and that it loads, starts, stops and
 -- starts again on the fake runtime. A second driver joins these checks by
 -- existing; what one driver does is its own spec's
--- (vizio_smartcast_driver_spec.lua). Ported from
+-- (vizio_e65_e1_driver_spec.lua). Ported from
 -- corytron/c4-appletv-companion@8d4845c tests/spec/drivers_spec.lua, which
 -- came to it from the owner's Modern Forms project
 -- (corytron/c4-modernforms-driver at b73ec58), with this project's driver,
@@ -123,7 +123,7 @@ describe("every driver (src/*/driver.xml)", function()
 		local list = drivers()
 		assert.truthy(#list >= 1)
 		local found = false
-		for _, name in ipairs(list) do found = found or name == "vizio_smartcast" end
+		for _, name in ipairs(list) do found = found or name == "vizio_e65_e1" end
 		assert.is_true(found, table.concat(list, ", "))
 	end)
 

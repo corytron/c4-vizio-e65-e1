@@ -171,7 +171,7 @@ address.PROP_MACS = "MAC Addresses"
 address.RECHECK_MS = 60000          -- D6's unreachable cadence (see the header)
 address.KICK_MS = 1                 -- out of a Director or transfer callback
 address.SIBLING_COMMAND = "VZ_ADDRESS_CLAIM"
-address.DRIVER_FILE = "vizio_smartcast.c4z"
+address.DRIVER_FILE = "vizio_e65_e1.c4z"
 address.HOST_MAX = 253
 address.UNKNOWN = "Not known yet"
 

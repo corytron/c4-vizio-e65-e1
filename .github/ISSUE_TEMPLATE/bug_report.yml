@@ -1,6 +1,6 @@
 # Ported from corytron/c4-appletv-companion@8d4845c .github/ISSUE_TEMPLATE/bug_report.yml.
 name: Bug report
-description: The VIZIO SmartCast TV driver does something wrong
+description: The VIZIO E65-E1 driver does something wrong
 labels: [bug]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
         issue: see `SECURITY.md`.
 
         The versions and settings asked below are enough: the form needs no address or
-        identifier. The driver's manual (the Documentation tab of the VIZIO SmartCast TV
+        identifier. The driver's manual (the Documentation tab of the VIZIO E65-E1
         device) says what its properties show and what to do about them. Testing a
         prerelease? Use the Beta feedback form instead.
   - type: textarea
@@ -52,7 +52,7 @@ body:
     id: build
     attributes:
       label: Driver build number
-      description: The **Driver Version** property of the VIZIO SmartCast TV device (an integer; the Releases page says which release it belongs to).
+      description: The **Driver Version** property of the VIZIO E65-E1 device (an integer; the Releases page says which release it belongs to).
       placeholder: "57"
     validations:
       required: true
@@ -84,7 +84,7 @@ body:
     id: properties
     attributes:
       label: What the device shows
-      description: The texts of the VIZIO SmartCast TV device's status properties that concern the problem, copied as they are; replace an address or identifier among them with its placeholder.
+      description: The texts of the VIZIO E65-E1 device's status properties that concern the problem, copied as they are; replace an address or identifier among them with its placeholder.
       render: text
   - type: textarea
     id: lua-output

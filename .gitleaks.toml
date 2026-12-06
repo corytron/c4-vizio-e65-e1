@@ -19,7 +19,7 @@
 # password), documentation ranges, and textbook values that name no device.
 # A finding that is none of those is a finding: fix the file, or rewrite the
 # history; never add a real value here.
-title = "c4-vizio-smartcast gitleaks config"
+title = "c4-vizio-e65-e1 gitleaks config"
 
 [extend]
 useDefault = true
@@ -333,7 +333,7 @@ regexes = [
 # The dev loop's key (docs/dev-loop.md): 64 hex characters, which
 # tools/build.sh --dev writes into the stage of each dev package as
 # common/devkey.lua in the form `return "<key>"`. Its one home is outside the
-# repository (~/.config/c4-vizio-smartcast/devkey); the dev packages under
+# repository (~/.config/c4-vizio-e65-e1/devkey); the dev packages under
 # build/ carry it too, and the allowlist above skips build/. A copy anywhere
 # else in the tree or the history is a finding, whatever the file is called.
 # The tests build their fake keys at run time, so no test vector is a literal

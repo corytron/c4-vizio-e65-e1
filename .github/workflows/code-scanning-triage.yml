@@ -13,7 +13,7 @@
 # (vulnerability-alerts) but cannot read secret scanning alerts; the issue says
 # so. Adding the issue to project board 6 needs a user token: the coordinator
 # does that (`gh project item-add 6 --owner corytron --url <issue>`). The job
-# runs only in corytron/c4-vizio-smartcast (a fork has no such issue to
+# runs only in corytron/c4-vizio-e65-e1 (a fork has no such issue to
 # keep); the guard must name this repository, or the job is skipped without a
 # word.
 # Ported from corytron/c4-appletv-companion@8d4845c .github/workflows/code-scanning-triage.yml.
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   triage:
     name: Keep the code scanning issue current
-    if: github.repository == 'corytron/c4-vizio-smartcast'
+    if: github.repository == 'corytron/c4-vizio-e65-e1'
     runs-on: ubuntu-latest
     timeout-minutes: 40 # the wait for the scans gives up after 30
     permissions:

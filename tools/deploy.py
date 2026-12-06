@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy, record and reconcile the house installation of the VIZIO SmartCast TV driver.
+"""Deploy, record and reconcile the house installation of the VIZIO E65-E1 driver.
 
 Ported from corytron/c4-appletv-companion@8d4845c tools/deploy.py, with this project's names,
 folders and private-data rules.
@@ -505,8 +505,8 @@ def drivers_problems(text):
     bad = [name for name in names if not DRIVER_RE.fullmatch(name)]
     if bad:
         problems.append(
-            "drivers must be driver names, the directories src/<name>/ that hold a driver.xml (vizio_smartcast, "
-            "not vizio_smartcast.c4z), not %s" % ", ".join(repr(name) for name in bad)
+            "drivers must be driver names, the directories src/<name>/ that hold a driver.xml (vizio_e65_e1, "
+            "not vizio_e65_e1.c4z), not %s" % ", ".join(repr(name) for name in bad)
         )
     repeated = sorted({name for name in names if names.count(name) > 1})
     if repeated:

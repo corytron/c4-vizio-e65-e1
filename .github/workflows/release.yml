@@ -46,7 +46,7 @@
 #   in-toto envelope to the GitHub release of the tag. GH_TOKEN is set only on
 #   the steps that call gh or push the tag.
 # The packages are named in one place, the src/<driver>/ directories that hold a
-# driver.xml (docs/prerelease-design.md, section 2; today one, vizio_smartcast):
+# driver.xml (docs/prerelease-design.md, section 2; today one, vizio_e65_e1):
 # build/manifest.json lists them, every check below takes the list from it, and
 # both jobs check that list against those directories of the commit. The
 # release's title and notes come from CHANGELOG.md on every run

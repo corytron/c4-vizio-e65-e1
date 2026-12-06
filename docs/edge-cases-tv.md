@@ -1,8 +1,8 @@
-# TV-side edge cases: the VIZIO SmartCast driver
+# TV-side edge cases: the VIZIO E65-E1 driver
 
 > **Research for the v1 contract, 2026-12-05. Read-only desk research:** no
 > packet was sent to the TV, the controller or the LAN for this note. It
-> lists what a VIZIO SmartCast TV (first target: the owner's 2017 E65-E1)
+> lists what a VIZIO E65-E1 (first target: the owner's 2017 E65-E1)
 > and the network around it do over the years a driver lives with them, and
 > proposes per case what the driver does **on its own**, what it only
 > **offers** (one click in Composer), and what is **forbidden without a

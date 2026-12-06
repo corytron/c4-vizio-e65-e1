@@ -14,7 +14,7 @@
 --
 -- The fake: the defaults of tools/e2e_tv.sh (on, Quick Start, mDNS on).
 
-package.path = "tests/?.lua;src/?.lua;src/vizio_smartcast/?.lua;" .. package.path
+package.path = "tests/?.lua;src/?.lua;src/vizio_e65_e1/?.lua;" .. package.path
 
 local lib = require("e2e.lib")
 local fake = require("helpers.fake_c4")

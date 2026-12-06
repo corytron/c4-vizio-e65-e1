@@ -1,5 +1,5 @@
 -- The driver's own flows end to end (level 4 of the harness, docs/v1-design.md
--- §7, W7): src/vizio_smartcast/driver.lua loaded into the fake runtime as
+-- §7, W7): src/vizio_e65_e1/driver.lua loaded into the fake runtime as
 -- Director loads it (tests/helpers/fake_c4.lua fake.load_driver), its C4:url
 -- transfers and its mDNS datagrams carried over real loopback to the fake TV
 -- by tests/helpers/real_net.lua (attached to the driver's C4: its network
@@ -28,7 +28,7 @@
 --
 -- The fake: the defaults of tools/e2e_tv.sh (on, Quick Start).
 
-package.path = "tests/?.lua;src/?.lua;src/vizio_smartcast/?.lua;" .. package.path
+package.path = "tests/?.lua;src/?.lua;src/vizio_e65_e1/?.lua;" .. package.path
 
 local lib = require("e2e.lib")
 local fake = require("helpers.fake_c4")
@@ -36,7 +36,7 @@ local json = require("dkjson")
 
 local check, expect, eq = lib.check, lib.expect, lib.eq
 local LABEL = lib.LABEL
-local DRIVER = "vizio_smartcast"
+local DRIVER = "vizio_e65_e1"
 local PROXY = 5001
 local EVENTS = { powered_on = { 0, "Powered On" }, powered_off = { 1, "Powered Off" },
 	turned_on_outside = { 2, "Turned On Outside Control4" }, turned_off_outside = { 3, "Turned Off Outside Control4" },

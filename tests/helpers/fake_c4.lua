@@ -58,7 +58,7 @@
 -- device the same way, so a runtime of a driver with proxies already holds
 -- the first ids (3001, 3002, ... in the order its xml declares them) and the
 -- first proxy AddDevice hands out is the next one. A combo driver (the
--- skeleton vizio_smartcast) holds none, and AddDevice's first proxy is 3001.
+-- skeleton vizio_e65_e1) holds none, and AddDevice's first proxy is 3001.
 --
 -- C4:Bind and C4:Unbind deliver OnBindingChanged(binding, class, bound,
 -- otherId, otherBinding) to both drivers when both ends of the binding are
@@ -710,7 +710,7 @@ local function new_c4(env)
 	c4.now_ms = 1000000
 	function c4:GetTime() return c4.now_ms end
 
-	c4.driver_file = "vizio_smartcast.c4z"   -- fake.load_driver sets the real one
+	c4.driver_file = "vizio_e65_e1.c4z"   -- fake.load_driver sets the real one
 	function c4:GetSandboxDir() return c4.sandbox_dir end
 	function c4:GetC4zDir() return "/opt/control4/var/drivers/c4z" end
 	function c4:GetDriverFileName() return c4.driver_file end
@@ -1345,7 +1345,7 @@ local function new_c4(env)
 end
 
 -- The modules a driver loads from its package: common.* (src/common) and a
--- driver's own directory (src/vizio_smartcast/vz/ loads as vz.*, the
+-- driver's own directory (src/vizio_e65_e1/vz/ loads as vz.*, the
 -- layout of the owner's other drivers). Add a prefix when a driver gets
 -- another one.
 local DRIVER_MODULE_PREFIXES = { "common%.", "vz%." }
@@ -1599,7 +1599,7 @@ function fake.pump()
 end
 
 -- Load a driver.lua into a fresh environment, the way Director would.
--- `driver` is a directory under src/ ("vizio_smartcast"); `properties`
+-- `driver` is a directory under src/ ("vizio_e65_e1"); `properties`
 -- overrides the defaults from driver.xml; opts.device_id sets
 -- C4:GetDeviceID(). Returns the environment (driver globals) and the fake
 -- C4.

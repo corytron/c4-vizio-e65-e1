@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A fake VIZIO SmartCast TV on this VM, for the driver's specs, dev-loop and e2e runs (#2).
+"""A fake VIZIO E65-E1 on this VM, for the driver's specs, dev-loop and e2e runs (#2).
 
 The contract is docs/smartcast-client-design.md §2.4. The fake behaves like the owner's 2017 E65-E1 as
 docs/research/01-smartcast-api.md describes it; tools/fakevizio/model.py lists every behaviour and
@@ -102,7 +102,7 @@ def _seconds(text):
 
 
 def parse_args(argv=None):
-    p = argparse.ArgumentParser(prog="fakevizio.py", description="A fake VIZIO SmartCast TV (see the module's text).")
+    p = argparse.ArgumentParser(prog="fakevizio.py", description="A fake VIZIO E65-E1 (see the module's text).")
     p.add_argument("--port", type=_port, default=DEFAULT_PORT)
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--control-port", type=_port, default=0)

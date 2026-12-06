@@ -10,8 +10,8 @@ handled in good faith, on a best-effort basis.
 
 **None yet: there is no release** (2026-12-05). Once there is, only the
 **latest release** on the
-[Releases page](https://github.com/corytron/c4-vizio-smartcast/releases)
-is supported: the `vizio_smartcast.c4z` attached to it, identified by the
+[Releases page](https://github.com/corytron/c4-vizio-e65-e1/releases)
+is supported: the `vizio_e65_e1.c4z` attached to it, identified by the
 build number it shows as **Driver Version** in Composer. Older builds get no
 fixes; update in place through Composer's *Add or Update Driver or Agent...*
 ([README, Updating](README.md#updating)). Prereleases for testers
@@ -27,7 +27,7 @@ production driver; their Driver Version reads the build number followed by
 Please do not open a public issue for anything security-sensitive. Use
 GitHub's private vulnerability reporting on this repository (**Security >
 Report a vulnerability**, or
-<https://github.com/corytron/c4-vizio-smartcast/security/advisories/new>).
+<https://github.com/corytron/c4-vizio-e65-e1/security/advisories/new>).
 If that is not available to you, contact the author privately through his
 GitHub profile, [@corytron](https://github.com/corytron), instead of
 posting details anywhere public.
@@ -49,7 +49,7 @@ under `docs/research/` carry the sources.
 
 ### What the TV offers
 
-A VIZIO SmartCast TV takes commands over a REST API on the local network
+A VIZIO E65-E1 takes commands over a REST API on the local network
 (HTTPS on port 7345; port 9000 on sets older than the 2018 firmware), and
 protects it only partly:
 
@@ -200,7 +200,7 @@ says which of it is switched on today.
 - **OpenSSF Scorecard** rates the repository's practices (pinned actions,
   branch protection, token permissions, signed releases) on every push to
   `main`, when branch protection changes, and weekly:
-  <https://scorecard.dev/viewer/?uri=github.com/corytron/c4-vizio-smartcast>.
+  <https://scorecard.dev/viewer/?uri=github.com/corytron/c4-vizio-e65-e1>.
 - **Build provenance.** The Release workflow checks the tag, lints and tests
   in one job, and builds the package from a clean checkout in another,
   which installs none of the lint and test tools; all of them have
@@ -211,8 +211,8 @@ says which of it is switched on today.
   as `vizio-drivers.intoto.jsonl`. Verify a download with
 
   ```sh
-  gh attestation verify vizio_smartcast.c4z --repo corytron/c4-vizio-smartcast \
-    --signer-workflow corytron/c4-vizio-smartcast/.github/workflows/release.yml \
+  gh attestation verify vizio_e65_e1.c4z --repo corytron/c4-vizio-e65-e1 \
+    --signer-workflow corytron/c4-vizio-e65-e1/.github/workflows/release.yml \
     --source-digest <commit> --signer-digest <commit> --deny-self-hosted-runners
   ```
 

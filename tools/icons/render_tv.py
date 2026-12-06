@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the VIZIO SmartCast driver's device icon: the TV as a crisp, symmetric low-poly figure.
+"""Render the VIZIO E65-E1 driver's device icon: the TV as a crisp, symmetric low-poly figure.
 
 Ported from corytron/c4-awolvision-driver@2bc4048 tools/icons/render_device.py (the camera, the z-buffer raster, the
 banded supersampling, the flat two-tone shading, the contact shadow, the framing and the command line); the model is
@@ -17,7 +17,7 @@ check_icons.py would refuse.
 
     python3 tools/icons/render_tv.py                 render the seven icons into the repository
     python3 tools/icons/render_tv.py --out DIR       the same files under DIR (DIR replaces the repository root:
-                                                     DIR/src/vizio_smartcast/www/icons/...)
+                                                     DIR/src/vizio_e65_e1/www/icons/...)
     python3 tools/icons/render_tv.py --check         write nothing; exit 1 and name each committed file whose pixels
                                                      differ from the render (under --out DIR if given)
     python3 tools/icons/render_tv.py --preview DIR   after rendering, write check_icons.py's preview sheets under DIR
@@ -579,9 +579,7 @@ def job(size):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(
-        description="Render the VIZIO SmartCast driver's device icon (docs/icons-design.md)."
-    )
+    parser = argparse.ArgumentParser(description="Render the VIZIO E65-E1 driver's device icon (docs/icons-design.md).")
     parser.add_argument("--out", metavar="DIR", default=REPO, help="root to write under (default: the repository)")
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 if a committed file differs")
     parser.add_argument("--preview", metavar="DIR", help="after rendering, write the preview sheets under DIR")
