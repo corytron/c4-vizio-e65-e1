@@ -14,6 +14,8 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+## 1.0 "Groot", build 37 (2026-12-06)
+
 ### Added
 - **A Control4 TV for the VIZIO E65-E1**: the driver
   `vizio_e65_e1.c4z`, listed in Composer as **VIZIO E65-E1**, takes

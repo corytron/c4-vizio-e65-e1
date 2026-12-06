@@ -6,22 +6,23 @@ The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
 page disagree about the present, this page and the code win.
 
-**Version 1 is built, checked on the owner's E65-E1 and released for
-testers as the prerelease v1.0-beta.1 "Groot".** It was researched,
-specified and built on 2026-12-05 ([`v1-design.md`](v1-design.md), #2,
-pull request #6) and checked on the real TV and an OS 3.4.3 controller in
-three rounds on 2026-12-05 and 06 (the results are comments on #2 and
-Discussion #8). On 2026-12-06 the owner decided the driver is for the
-E65-E1 only and is named for it (#9, pull request #10): the package became
-`vizio_e65_e1.c4z` and the repository `corytron/c4-vizio-e65-e1`.
+**Version 1.0 "Groot" is released (build 37, 2026-12-06)** and runs on
+the house. It was researched, specified and built on 2026-12-05
+([`v1-design.md`](v1-design.md), #2, pull request #6), checked on the
+owner's E65-E1 and an OS 3.4.3 controller on 2026-12-05 and 06 (the results
+are comments on #2 and Discussions #8 and #14), shipped to testers as
+v1.0-beta.1 and beta.2, and named for the E65-E1 only (#9): the package is
+`vizio_e65_e1.c4z` and the repository `corytron/c4-vizio-e65-e1`. After the
+betas it gained Navigator buttons made for the TV (#24), lost the HDMI
+audio inputs (#19), and keeps the proxy's volume right after an update
+(#23).
 
 ## What runs on the house
 
-- **A development build of the driver** (build 15-dev, recorded with
-  `deploy.py record`, so the drift issue says the house is off its desired
-  state until a release is installed): device "VIZIO E65-E1" in the Office
-  room, paired with the TV, the dev loop on (`tools/devserver.py`). Director
-  bound the room's video, audio and volume end points to it by itself.
+- **Release 1.0, build 37** (`deploy/house.yaml`), on device "VIZIO
+  E65-E1" in the Office room, paired with the TV. Director bound the room's
+  video, audio and volume end points to it, and the Office Apple TV is on
+  its HDMI 2.
 - **Controller:** OS 3.4.3, managed with Composer Pro 3.4.2 on the Windows
   machine.
 - **The TV:** a 2017 VIZIO E65-E1 on Wi-Fi, in Quick Start. Its addresses,
