@@ -261,7 +261,9 @@ local power_address = {
 -- vz.address to read the identity now, the hook it offers for a Control4 ON
 -- (ET A5, address:verify_now; a check already running is joined), so a TV
 -- woken inside the ON's window is used inside it, not at the next 60 s
--- re-check. Power reads only during its sequences and once at start.
+-- re-check. Power reads only during its sequences and once at start. The
+-- client's reachability verdict goes along, so power can tell a no_host
+-- that means the TV stopped answering (silence) from a missing address.
 local power_client = {
 	request = function(_, desc, done)
 		local c = S.client
@@ -286,6 +288,13 @@ local power_client = {
 		local c = S.client
 		return c ~= nil and c:paired()
 	end,
+	reachable = function()
+		local c = S.client
+		if not c then
+			return nil
+		end
+		return c:reachable()
+	end,
 }
 
 -- Callbacks ----------------------------------------------------------------------
@@ -294,17 +303,33 @@ local power_client = {
 -- means the TV took the token again.
 local KEYED = { input = true, volume = true, mute = true, app = true, inputs = true }
 
+-- A poll value for the debug log: an app by its name, a list by its length,
+-- never a table's address.
+local function shown(field, v)
+	if type(v) ~= "table" then
+		return tostring(v)
+	end
+	if field == "app" then
+		local name = rows_mod.app_text(v)
+		return name ~= "" and name or "an app"
+	end
+	return string.format("%d item(s)", #v)
+end
+
 -- vz.poller's on_change: power goes to vz.power alone, which decides what
 -- Control4 is told (ON and OFF reach the proxy through vz.power's notify, so
 -- never twice); every other field to vz.tvproxy's notifications; all of them
 -- to the variables, the rows and the menu probe (vz.rows and
--- vz.programming leave Power State and POWER to vz.power).
-local function on_poll_change(field, new, old)
-	if type(new) ~= "table" then
-		log.debug("poll: %s %s -> %s", tostring(field), tostring(old), tostring(new))
-	end
+-- vz.programming leave Power State and POWER to vz.power). The first input
+-- after the TV came on (cause "power_on", vz.poller's header) is where the
+-- TV came up, so vz.tvproxy hears it as no outside change.
+local function on_poll_change(field, new, old, cause)
+	log.debug("poll: %s %s -> %s%s", tostring(field), shown(field, old), shown(field, new),
+		cause and (" (" .. tostring(cause) .. ")") or "")
 	if field == "power" then
 		ask("power", "observed", new, "poll")
+	elseif field == "input" and cause == "power_on" then
+		ask("tvproxy", "notify_from_poll", field, new, old, false)
 	else
 		ask("tvproxy", "notify_from_poll", field, new, old)
 	end
@@ -430,7 +455,7 @@ end
 -- The rows, the programming surface and the actions: built first, so the
 -- replay of the properties (Debug Mode) and everything after can report.
 local function build_surfaces()
-	S.rows = rows_mod.new({ log = log })
+	S.rows = rows_mod.new({ log = log, on_write = devloop and devloop.note_property or nil })
 	S.programming = programming_mod.new({ log = log, seeds = S.seeds, rows = S.rows })
 	S.seeds_used = true
 	S.programming:start()
@@ -457,7 +482,13 @@ local function build_network()
 		token = function() return store:token() end,
 		log = log,
 	})
-	S.poller = poller_mod.new({ client = S.client, log = log })
+	-- A power transition in flight (a Control4 ON until its settle, an OFF
+	-- until it is confirmed): vz.poller then keeps the mute and input
+	-- Control4 last heard (its header, "Power transitions").
+	S.poller = poller_mod.new({ client = S.client, log = log, settling = function()
+		local st = ask("power", "state")
+		return type(st) == "table" and st.phase ~= nil and st.phase ~= "idle"
+	end })
 	S.pairing = pairing_mod.new({
 		client = S.client,
 		store = store,

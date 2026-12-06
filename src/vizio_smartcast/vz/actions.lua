@@ -29,7 +29,19 @@
 --     order (the 2016-2018 tree first, R§8.2); a path the firmware lacks
 --     answers 404 (kind not_found) and the next is tried; a feature with no
 --     path is "not offered by this TV" and its action or command says so. Any
---     other failure ends the probe and keeps what was known. List choices
+--     other failure ends the probe and keeps what was known. Restart alone is
+--     also found by its own name when none of its fixed paths answers (the
+--     E65-E1 lists "Reboot TV" first in its System menu under a CNAME no
+--     source knows, hardware finding of 2026-12-06): the listings of System,
+--     Admin & Privacy and Support are read (the static tree, the dynamic one
+--     when the static gives no such item) and the one item adopted that is
+--     a T_ACTION_V1 named exactly "Reboot TV", "Restart TV", "Reboot",
+--     "Restart" or "Soft Power Cycle" (trimmed, any case), never one whose
+--     NAME or CNAME holds reset, factory, clear, update, delete or erase,
+--     never on a partial match, none when two match (actions.restart_rule);
+--     its own item is then read like a fixed path's and recorded under its
+--     path. A failed search ends nothing: the feature stays not offered (or
+--     keeps the path an earlier search found). List choices
 --     come from the item's own ELEMENTS (the dynamic tree for T_LIST_X_V1,
 --     the static tree for T_LIST_V1), ranges from the static tree's MINIMUM
 --     and MAXIMUM (R§1.4, R§8.1, R§8.3); without them nothing is written.
@@ -77,6 +89,8 @@
 --   actions:menu_action(feature, done(ok, detail))
 --   actions:diagnostics() -> lines      also written to the log
 --   actions:stop()
+--   actions.restart_named(item), actions.restart_rule(item) -> ok, why
+--                                       the name search's rule, for the specs
 
 local identity = require("vz.identity")
 local num = require("common.num")
@@ -107,12 +121,16 @@ actions.ACTIONS = {
 }
 
 -- The menu catalogue: each feature's kind and its paths under tv_settings,
--- the 2016-2018 tree first (R§8.2, R§1.8, R§6; R§3 for the reboot action).
+-- the 2016-2018 tree first (R§8.2, R§1.8, R§6; R§3 for the reboot action,
+-- support/restart_tv as newer firmware's clients know it). `discover`: the
+-- menus whose listings are searched by name when no path answers (restart).
 actions.MENUS = {
 	{ feature = "power_mode", kind = "list", paths = { "system/power_mode", "system/power/power_mode" } },
 	{ feature = "input_at_power_on", kind = "list",
 		paths = { "system/power/input_at_power_on", "system/input_at_power_on" } },
-	{ feature = "restart", kind = "action", paths = { "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle" } },
+	{ feature = "restart", kind = "action",
+		paths = { "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv" },
+		discover = { "system", "admin_and_privacy", "support" } },
 	{ feature = "sleep_timer", kind = "list", paths = { "timers/sleep_timer", "system/timers/sleep_timer" } },
 	{ feature = "blank_screen", kind = "action", paths = { "timers/blank_screen", "system/timers/blank_screen" } },
 	{ feature = "picture_mode", kind = "list", paths = { "picture/picture_mode" } },
@@ -127,6 +145,16 @@ end
 
 -- The verbs of a refused menu action that send it again as the older verb.
 local LEGACY_AFTER = { invalid = true, failure = true }
+
+-- The names a restart action is adopted under, trimmed and case-folded
+-- (exact matches only), and the words that forbid adopting an item whatever
+-- its name (in its NAME or its CNAME, any case).
+actions.RESTART_NAMES = { "reboot tv", "restart tv", "reboot", "restart", "soft power cycle" }
+actions.NEVER_ADOPT = { "reset", "factory", "clear", "update", "delete", "erase" }
+local RESTART_NAME = {}
+for _, n in ipairs(actions.RESTART_NAMES) do
+	RESTART_NAME[n] = true
+end
 
 -- Helpers ------------------------------------------------------------------------
 
@@ -237,6 +265,64 @@ local function elements_of(item)
 	return #out > 0 and out or nil
 end
 
+local function is_action_type(kind)
+	return type(kind) == "string" and string.upper(trim(kind)) == "T_ACTION_V1"
+end
+
+-- Whether a menu item answers to one of the restart names: a T_ACTION_V1
+-- whose NAME, trimmed and case-folded, is exactly one of RESTART_NAMES.
+function actions.restart_named(item)
+	if type(item) ~= "table" or not is_action_type(field(item, "TYPE")) then
+		return false
+	end
+	local name = field(item, "NAME")
+	return type(name) == "string" and RESTART_NAME[string.lower(trim(name))] == true
+end
+
+-- The whole rule for adopting a restart action found by its name: named as
+-- above, its CNAME one plain path segment, and neither NAME nor CNAME
+-- holding a NEVER_ADOPT word. true, or false and why.
+function actions.restart_rule(item)
+	if not actions.restart_named(item) then
+		return false, "not an action named as a restart"
+	end
+	local cname = field(item, "CNAME")
+	if type(cname) ~= "string" or not string.find(cname, "^[%w_%-]+$") then
+		return false, "no plain CNAME"
+	end
+	local name, lower_cname = string.lower(field(item, "NAME")), string.lower(cname)
+	for _, word in ipairs(actions.NEVER_ADOPT) do
+		if string.find(name, word, 1, true) or string.find(lower_cname, word, 1, true) then
+			return false, "it mentions " .. word
+		end
+	end
+	return true
+end
+
+-- A feature's own fixed path, or nil.
+local function fixed_path(def, path)
+	for _, p in ipairs(def.paths) do
+		if p == path then
+			return p
+		end
+	end
+	return nil
+end
+
+-- Whether a persisted path is one the name search could have adopted:
+-- <menu>/<cname> under one of def.discover, the entry passing the rule.
+local function discovered_ok(def, e)
+	local parent, cname = string.match(tostring(e.path or ""), "^([^/]+)/([^/]+)$")
+	if not parent or type(def.discover) ~= "table" then
+		return false
+	end
+	local known = false
+	for _, p in ipairs(def.discover) do
+		known = known or p == parent
+	end
+	return known and actions.restart_rule({ NAME = e.name, TYPE = e.type, CNAME = cname }) == true
+end
+
 -- Object -------------------------------------------------------------------------
 
 local A = {}
@@ -322,7 +408,7 @@ local function save_menus(self)
 	for feature, e in pairs(self._menus) do
 		if type(e) == "table" and e.found ~= nil then
 			out[feature] = { found = e.found, path = e.path, type = e.type, elements = e.elements, min = e.min,
-				max = e.max, verb = e.verb }
+				max = e.max, verb = e.verb, name = e.name }
 		end
 	end
 	if type(self._persist) == "table" and type(self._persist.set) == "function" then
@@ -348,12 +434,10 @@ local function load_menus(self)
 		local e = saved[feature]
 		if type(e) == "table" and type(e.found) == "boolean" then
 			local entry = { found = e.found }
-			local path_ok = false
-			for _, p in ipairs(def.paths) do
-				path_ok = path_ok or p == e.path
-			end
-			if e.found and path_ok then
+			local discovered = e.found and fixed_path(def, e.path) == nil and discovered_ok(def, e)
+			if e.found and (fixed_path(def, e.path) or discovered) then
 				entry.path = e.path
+				entry.name = discovered and text_of(e.name) or nil
 				entry.type = text_of(e.type)
 				entry.elements = type(e.elements) == "table" and elements_of({ ELEMENTS = e.elements }) or nil
 				entry.min, entry.max = num.finite(e.min), num.finite(e.max)
@@ -405,6 +489,136 @@ local function read_static(self, entry, done)
 	end)
 end
 
+-- The name search's helpers ------------------------------------------------------
+
+-- A menu's listing: the static tree's when it holds an item named as a
+-- restart, else the dynamic tree's. done(items) or done(nil, "absent" | kind).
+local function read_listing(self, menu, done)
+	local function dynamic()
+		local ok, desc = pcall(self._proto.menu_get, menu)
+		if not ok then
+			return done(nil, "absent")
+		end
+		self._client:request(desc, function(r)
+			if type(r) ~= "table" then
+				return done(nil, "error")
+			elseif r.ok then
+				return done(type(r.items) == "table" and r.items or {})
+			elseif r.kind == "not_found" then
+				return done(nil, "absent")
+			end
+			done(nil, tostring(r.kind))
+		end)
+	end
+	local ok, desc = pcall(static_desc, self._proto, menu)
+	if not ok then
+		return dynamic()
+	end
+	self._client:request(desc, function(r)
+		if type(r) == "table" and r.ok and type(r.items) == "table" then
+			for _, item in ipairs(r.items) do
+				if actions.restart_named(item) then
+					return done(r.items)
+				end
+			end
+		end
+		dynamic()
+	end)
+end
+
+local function describe_item(menu, item)
+	return string.format("%s/%s (%s)", menu, identity.clean(field(item, "CNAME"), 32) or "?",
+		identity.clean(field(item, "NAME"), 32) or "?")
+end
+
+-- The one item the listings of def.discover name as a restart:
+-- done(path, name), or done(nil, nil, failure kind) when a listing could not
+-- be read; nil, nil, nil when none (or more than one) is to be adopted.
+local function find_by_name(self, def, done)
+	local matches, i = {}, 0
+	local function step()
+		i = i + 1
+		local menu = def.discover[i]
+		if not menu then
+			if #matches ~= 1 then
+				if #matches > 1 then
+					local names = {}
+					for k, m in ipairs(matches) do
+						names[k] = describe_item(m.menu, m.item)
+					end
+					say(self, "warn", "actions: %s: %d items named as a restart, so none is used: %s", def.feature,
+						#matches, table.concat(names, ", "))
+				end
+				return done(nil)
+			end
+			local m = matches[1]
+			local ok, why = actions.restart_rule(m.item)
+			if not ok then
+				say(self, "warn", "actions: %s: %s is not used: %s", def.feature, describe_item(m.menu, m.item), why)
+				return done(nil)
+			end
+			local path = m.menu .. "/" .. field(m.item, "CNAME")
+			if not pcall(self._proto.menu_action, path) then
+				say(self, "warn", "actions: %s: %s is a path the driver never writes", def.feature, path)
+				return done(nil)
+			end
+			return done(path, field(m.item, "NAME"))
+		end
+		read_listing(self, menu, function(items, kind)
+			if items == nil and kind ~= "absent" then
+				return done(nil, nil, kind)
+			end
+			for _, item in ipairs(items or {}) do
+				if actions.restart_named(item) then
+					matches[#matches + 1] = { menu = menu, item = item }
+				end
+			end
+			step()
+		end)
+	end
+	step()
+end
+
+-- Restart by name, when none of its fixed paths answered: the item found is
+-- read again under its own path (the read a fixed path gets) and must still
+-- pass the rule. done() always; the entry is set (found, not offered, or the
+-- path an earlier search found, kept when a read fails).
+local function discover(self, def, previous, done)
+	local function keep_or_absent(kind)
+		say(self, "info", "actions: %s: the menu search stopped: %s", def.feature, tostring(kind))
+		local kept = type(previous) == "table" and previous.found and previous.path
+			and not fixed_path(def, previous.path) and previous or nil
+		self._menus[def.feature] = kept or { found = false }
+		done()
+	end
+	find_by_name(self, def, function(path, name, failed)
+		if failed then
+			return keep_or_absent(failed)
+		elseif not path then
+			self._menus[def.feature] = { found = false }
+			return done()
+		end
+		self._client:request(self._proto.menu_get(path), function(r)
+			if type(r) ~= "table" or (not r.ok and r.kind ~= "not_found") then
+				return keep_or_absent(type(r) == "table" and r.kind or "error")
+			end
+			local item = r.ok and find_item(r.items, path) or nil
+			local cname = string.match(path, "([^/]+)$")
+			local check = item and { NAME = field(item, "NAME") or name, TYPE = field(item, "TYPE"), CNAME = cname }
+			if not (check and actions.restart_rule(check)) then
+				say(self, "warn", "actions: %s: %s did not read back as that action", def.feature, path)
+				self._menus[def.feature] = { found = false }
+				return done()
+			end
+			say(self, "info", "actions: %s: found by its name at %s", def.feature, path)
+			self._menus[def.feature] = { found = true, path = path, name = text_of(check.NAME),
+				type = text_of(field(item, "TYPE")),
+				verb = type(previous) == "table" and previous.path == path and previous.verb or nil }
+			done()
+		end)
+	end)
+end
+
 -- One feature: done("found" | "absent" | "error", kind).
 local function probe_feature(self, def, done)
 	local i = 0
@@ -412,7 +626,11 @@ local function probe_feature(self, def, done)
 	local function next_path()
 		i = i + 1
 		local path = def.paths[i]
-		if not path then
+		if not path and def.discover then
+			return discover(self, def, previous, function()
+				done(self._menus[def.feature].found and "found" or "absent")
+			end)
+		elseif not path then
 			self._menus[def.feature] = { found = false }
 			return done("absent")
 		end
@@ -899,7 +1117,11 @@ local function menu_line(def, e)
 		parts[#parts + 1] = tostring(e.type)
 	end
 	if e.elements then
-		parts[#parts + 1] = string.format("%d choices", #e.elements)
+		local names = {}
+		for i, v in ipairs(e.elements) do
+			names[i] = tostring(v)
+		end
+		parts[#parts + 1] = string.format("%d choices (%s)", #e.elements, table.concat(names, " | "))
 	end
 	if e.min and e.max then
 		parts[#parts + 1] = string.format("%d..%d", e.min, e.max)
@@ -907,7 +1129,7 @@ local function menu_line(def, e)
 	if e.verb then
 		parts[#parts + 1] = "verb " .. e.verb
 	end
-	if def.feature == "power_mode" and e.value then
+	if e.value ~= nil and (def.kind == "list" or def.kind == "value") then
 		parts[#parts + 1] = "value " .. tostring(e.value)
 	end
 	return table.concat(parts, ", ")

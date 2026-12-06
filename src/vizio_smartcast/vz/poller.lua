@@ -21,6 +21,33 @@
 -- The next tick is timed from the end of the last one, so a slow TV slows
 -- the poll down instead of stacking it up; the client keeps one request in
 -- flight anyway.
+-- A failed tick is one whose read got no answer: it timed out or found no
+-- route, or it answered no_host while the client's own verdict is that its
+-- last transfer got no answer (client:reachable() false). vz.address
+-- withholds the address of a TV that stopped answering until its identity
+-- answers again, so the read cannot go out, which is no answer either; this
+-- is how an Eco set that went silent at power-off becomes unreachable here
+-- (power nil) instead of staying On for ever. A no_host with no such verdict
+-- (no address yet, a start) says nothing about the TV and is no failure.
+--
+-- Power transitions (hardware 2026-12-06): an E65 mutes itself while it
+-- shuts down (mute read true a second after POWER_OFF) and comes back up on
+-- its last physical input (an app input such as cast does not survive
+-- standby). Neither is a change anyone made, so:
+--   - while ctx.settling() is true (the driver wires it to vz.power: a
+--     Control4 ON or OFF in flight, from its receipt until the OFF is
+--     confirmed, or until the ON's settle, Input Switch Delay (s) after the
+--     TV read on when the driver woke it), a mute or input read that differs
+--     from state() is not taken: state() keeps the value Control4 last heard
+--     and on_change stays silent. The first read after the transition takes
+--     the real value, so a difference is reported once it has settled (after
+--     an OFF the TV is off and nothing keyed is read, so nothing is);
+--   - the first input taken after the TV came on (power read 1 after a 0 or
+--     nil, outside Control4 too) is reported with the cause "power_on": where
+--     the TV came up, not a choice someone made at the TV (the driver passes
+--     it to vz.tvproxy as no outside change, so Input Changed Outside
+--     Control4 does not fire; INPUT_CHANGED and Input Changed still tell the
+--     truth). Volume, the app and the list are read and reported as ever.
 --
 -- Each tick (contract §2.2; R§9.4 for what each read costs):
 --   - power_mode, always (no token needed, R§0);
@@ -52,6 +79,8 @@
 --   local poller = require("vz.poller").new(ctx)
 --   ctx.client     a vz.client (required); ctx.proto, ctx.timer, ctx.now_ms,
 --                  ctx.log as vz.client takes them
+--   ctx.settling   function() -> true while a power transition is in flight
+--                  (optional; see "Power transitions")
 --   poller:start(), poller:stop(), poller:kick()
 --   poller:state() -> a copy of { power = bool|nil, input = cname|nil,
 --     volume = 0..100|nil, mute = bool|nil, app = {...}|nil,
@@ -61,9 +90,10 @@
 --     row without one (timeouts, refused connections), when power becomes
 --     nil too (unknown, never Off without evidence: ET P14). The other
 --     fields keep the last value read.
---   poller.on_change(fn(field, new, old))   setter (dot or colon call);
---     called once for each field of state() but last_ok_ms that changed
---     (tables compared by content)
+--   poller.on_change(fn(field, new, old, cause))   setter (dot or colon
+--     call); called once for each field of state() but last_ok_ms that
+--     changed (tables compared by content); cause is "power_on" for the
+--     first input taken after the TV came on, else nil
 -- start() sends the first read at once (call it from OnDriverLateInit or
 -- later: the client's deadline is a C4:SetTimer, which the SDK says not to
 -- call during OnDriverInit [SDK 34_timer/_1-SetTimer]). stop() cancels the
@@ -129,7 +159,7 @@ local function same(a, b, depth)
 	return true
 end
 
-local function set_field(self, field, value)
+local function set_field(self, field, value, cause)
 	local old = self._state[field]
 	if same(old, value) then
 		return
@@ -137,7 +167,7 @@ local function set_field(self, field, value)
 	self._state[field] = value
 	local fn = self._on_change
 	if type(fn) == "function" then
-		local ok, err = pcall(fn, field, value, old)
+		local ok, err = pcall(fn, field, value, old, cause)
 		if not ok then
 			self._log.error("vizio poller: on_change(%s) failed: %s", field, tostring(err))
 		end
@@ -225,6 +255,29 @@ local function paired(self)
 		return client:paired()
 	end
 	return false
+end
+
+-- Whether a read got no answer from the TV (see the header): a transport
+-- failure, or no_host while the client's last transfer got no answer.
+local function no_answer(self, r)
+	if TRANSPORT[r.kind] then
+		return true
+	end
+	if r.kind ~= "no_host" then
+		return false
+	end
+	local client = self._client
+	return type(client.reachable) == "function" and guarded(client.reachable, client) == false
+end
+
+-- Whether a mute or input read that differs from state() waits for the end
+-- of a power transition (see the header).
+local function held(self, field, value)
+	if same(self._state[field], value) or guarded(self._settling) ~= true then
+		return false
+	end
+	self._log.debug("vizio poller: %s read %s during a power transition: not taken yet", field, tostring(value))
+	return true
 end
 
 local function auth_lost(self)
@@ -373,7 +426,15 @@ local function commit_input(self, after_list)
 	if after_list and not listed then
 		self._unknown_checked = raw
 	end
-	set_field(self, "input", cname)
+	if held(self, "input", cname) then
+		return
+	end
+	local cause = nil
+	if self._came_on then
+		self._came_on = nil
+		cause = "power_on"
+	end
+	set_field(self, "input", cname, cause)
 end
 
 local function apply(self, field, r)
@@ -397,7 +458,7 @@ local function apply(self, field, r)
 		else
 			m = parse_mute(guarded(proto.value_of, r))
 		end
-		if type(m) == "boolean" then
+		if type(m) == "boolean" and not held(self, "mute", m) then
 			set_field(self, "mute", m)
 		end
 	elseif field == "app" then
@@ -426,7 +487,7 @@ local function finish_keyed(self)
 			if type(list) == "table" then
 				set_field(self, "inputs", list)
 			end
-		elseif TRANSPORT[r.kind] then
+		elseif no_answer(self, r) then
 			commit_input(self, false)
 			return failed(self, r)
 		elseif not LOCAL[r.kind] then
@@ -455,7 +516,7 @@ local function run_steps(self, steps, i)
 			apply(self, field, r)
 			return run_steps(self, steps, i + 1)
 		end
-		if TRANSPORT[r.kind] then
+		if no_answer(self, r) then
 			commit_input(self, false)
 			return failed(self, r)
 		end
@@ -517,6 +578,7 @@ tick = function(self)
 			if power ~= nil then
 				if power == true and self._state.power ~= true then
 					self._on_count = 0
+					self._came_on = true
 				end
 				set_field(self, "power", power)
 			end
@@ -525,7 +587,7 @@ tick = function(self)
 			end
 			return end_tick(self)
 		end
-		if TRANSPORT[r.kind] then
+		if no_answer(self, r) then
 			return failed(self, r)
 		end
 		if not LOCAL[r.kind] then
@@ -606,6 +668,7 @@ function poller.new(ctx)
 	self._log = ctx.log or require("common.log")
 	self._timer = ctx.timer or default_timer
 	self._now = ctx.now_ms or default_now
+	self._settling = ctx.settling
 	self._state = { reachable = nil, last_ok_ms = nil }
 	self._running = false
 	self._gen = 0

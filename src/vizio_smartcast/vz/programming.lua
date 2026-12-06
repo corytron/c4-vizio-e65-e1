@@ -167,7 +167,7 @@ programming.KEY_LABELS = {
 	MUTE_ON = "Mute On", MUTE_OFF = "Mute Off", MUTE_TOGGLE = "Mute Toggle",
 	UP = "Up", DOWN = "Down", LEFT = "Left", RIGHT = "Right", OK = "OK",
 	BACK = "Back", MENU = "Menu", INFO = "Info", HOME = "Home",
-	SMARTCAST = "SmartCast", CC = "Closed Captions", EXIT = "Exit",
+	CC = "Closed Captions", EXIT = "Exit",
 	PLAY = "Play", PAUSE = "Pause", FF = "Fast Forward", REW = "Rewind",
 	STOP = "Stop", NEXT = "Next", PREV = "Previous",
 	CH_UP = "Channel Up", CH_DOWN = "Channel Down", CH_PREV = "Previous Channel",

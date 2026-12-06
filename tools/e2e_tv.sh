@@ -11,6 +11,7 @@
 #                         HASHVALs, coalescing, keys, retries, the lost token, reachability
 #   discovery_e2e.lua     vz.discovery: find_all by mDNS plus the identity check, find_paired after a move
 #   driver_e2e.lua        the driver's own flows through driver.lua; SKIP until it is wired
+#   menu_e2e.lua          vz.actions' menu probe: Reboot TV found by its name, decoys never touched
 # Not part of `busted tests` or CI: it needs curl, openssl and listening sockets.
 # tools/check.sh --only e2e runs it.
 #

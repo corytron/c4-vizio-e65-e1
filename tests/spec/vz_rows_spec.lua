@@ -157,6 +157,17 @@ describe("vz.rows", function()
 			assert.are.same({ { "Status", "Paired, on" } }, written)
 		end)
 
+		it("tells on_write each value it wrote, and only those", function()
+			local seen = {}
+			local proxy = newproxy(true)
+			getmetatable(proxy).__index = { UpdateProperty = function() end }
+			local rows = rows_mod.new({ c4 = proxy, log = recording_log(), persist = memory_persist(),
+				on_write = function(name, value) seen[#seen + 1] = { name, value } end })
+			rows:set("Power State", "Standby")
+			rows:set("Power State", "Standby")
+			assert.are.same({ { "Power State", "Standby" } }, seen)
+		end)
+
 		it("does not cut another owner's row at 40", function()
 			local rows = setup()
 			local macs = "00:00:5E:00:53:B1, 00:00:5E:00:53:B1 (Wi-Fi)"
@@ -354,7 +365,7 @@ describe("vz.rows", function()
 			rows:power_mode("Quick Start", true)
 			assert.are.equal("Quick Start", rows:get("Power Mode"))
 			rows:power_mode("Eco Mode", true)
-			assert.are.equal("Eco: network power-on impossible", rows:get("Power Mode"))
+			assert.are.equal("Eco: on by Wake-on-LAN only", rows:get("Power Mode"))
 			assert.are.same({}, c4.calls_to("SetPropertyAttribs"))
 			rows:power_mode(nil, false)
 			assert.are.equal(1, c4.property_attribs["Power Mode"])

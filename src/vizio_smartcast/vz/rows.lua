@@ -372,7 +372,7 @@ local function power_mode_text(value, found)
 	if kind == "quick" then
 		return "Quick Start"
 	elseif kind == "eco" then
-		return "Eco: network power-on impossible"
+		return "Eco: on by Wake-on-LAN only"
 	end
 	return identity.clean(value, 32) or "Unknown"
 end
@@ -442,6 +442,7 @@ function R:set(name, text)
 		return false
 	end
 	self._shown[name] = value
+	if self._on_write then pcall(self._on_write, name, value) end
 	return true, cut
 end
 
@@ -862,6 +863,9 @@ function rows.new(ctx)
 	self._proxy_id = ctx.proxy_id
 	self._address, self._client, self._poller, self._pairing = ctx.address, ctx.client, ctx.poller, ctx.pairing
 	self._power = ctx.power
+	-- Dev builds: tells the dev loop what was written, since it cannot hook
+	-- C4:UpdateProperty while C4 is userdata and Properties lags.
+	self._on_write = type(ctx.on_write) == "function" and ctx.on_write or nil
 	self._shown = {}
 	self._hidden = {}
 	self._bound = {}

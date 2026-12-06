@@ -87,6 +87,8 @@ local function setup(opts)
 		now_ms = function() return c4.now_ms end,
 		log = quiet,
 		proto = proto,
+		-- a power transition in flight (the driver wires it to vz.power)
+		settling = function() return env.settling == true end,
 	}
 	ctx.client = client_mod.new(ctx)
 	local s = {
@@ -95,8 +97,8 @@ local function setup(opts)
 			app = { NAME_SPACE = 2, APP_ID = "1" }, override = {} },
 		served = {}, changes = {},
 	}
-	s.poller.on_change(function(field, new, old)
-		table.insert(s.changes, { field = field, new = new, old = old })
+	s.poller.on_change(function(field, new, old, cause)
+		table.insert(s.changes, { field = field, new = new, old = old, cause = cause })
 	end)
 	return s
 end
@@ -337,6 +339,35 @@ describe("vz.poller", function()
 			assert.equal(poller_mod.ON_MS, next_delay(s))
 		end)
 
+		it("counts a no_host as a failed tick while the client says the TV stopped answering", function()
+			local s = setup()
+			s.poller:start()
+			serve(s)
+			s.changes = {}
+			s.tv.silent = true
+			advance(s, 10000) -- tick: power_mode, unanswered
+			advance(s, 5000) -- its deadline: the client's verdict is no answer
+			assert.is_false(s.client:reachable())
+			s.env.host = nil -- vz.address withholds the TV until its identity answers again
+			advance(s, 5000) -- the retry: no_host
+			advance(s, 1)
+			assert.same({ field = "reachable", new = false, old = true }, changes_of(s, "reachable")[1])
+			assert.same({ field = "power", new = nil, old = true }, changes_of(s, "power")[1])
+			assert.equal(poller_mod.UNREACHABLE_MS, next_delay(s))
+		end)
+
+		it("takes a no_host without the client's verdict as nothing learned", function()
+			local s = setup()
+			s.env.host = nil -- no address yet
+			s.poller:start()
+			advance(s, 1)
+			advance(s, poller_mod.STANDBY_MS)
+			advance(s, 1)
+			assert.is_nil(s.poller:state().reachable)
+			assert.same({}, s.changes)
+			assert.equal(poller_mod.STANDBY_MS, next_delay(s))
+		end)
+
 		it("gives a TV silent from the start its first verdict after the retry", function()
 			local s = setup()
 			s.tv.silent = true
@@ -411,6 +442,103 @@ describe("vz.poller", function()
 			advance(s, 4500)
 			s.poller:kick()
 			assert.equal(500, next_delay(s))
+		end)
+	end)
+
+	-- Hardware 2026-12-06 (the E65-E1): mute read false -> true a second after
+	-- POWER_OFF (MUTE_CHANGED and Mute Changed fired), true -> false at the
+	-- next wake, and the input cast -> hdmi2 right after it (Input Changed
+	-- Outside Control4 fired).
+	describe("power transitions", function()
+		it("keeps the mute Control4 heard while the TV shuts down: no change at the off, none at the wake", function()
+			local s = setup()
+			s.poller:start()
+			serve(s)
+			reads(s)
+			s.changes = {}
+			s.env.settling = true -- a Control4 OFF in flight
+			s.poller:kick()
+			s.tv.mute = "On" -- the E65 mutes itself while it shuts down
+			advance(s, 1000)
+			assert.same({ "power", "input", "volume", "mute" }, reads(s))
+			assert.same({}, changes_of(s, "mute"))
+			assert.is_false(s.poller:state().mute)
+			s.tv.power = 0
+			advance(s, 1000)
+			s.env.settling = false -- the OFF confirmed
+			advance(s, 30000)
+			s.tv.power, s.tv.mute = 1, "Off" -- the next wake
+			advance(s, 30000)
+			advance(s, 10000)
+			assert.same({}, changes_of(s, "mute"))
+			assert.is_false(s.poller:state().mute)
+		end)
+
+		it("reports a mute that still differs once the transition has ended, once", function()
+			local s = setup()
+			s.poller:start()
+			serve(s)
+			s.changes = {}
+			s.env.settling = true
+			s.poller:kick()
+			s.tv.mute = "On"
+			advance(s, 1000)
+			assert.same({}, s.changes)
+			s.env.settling = false
+			advance(s, 1000)
+			assert.same({ { field = "mute", new = true, old = false } }, s.changes)
+			advance(s, 1000)
+			assert.equal(1, #s.changes)
+		end)
+
+		it("gives the first input after the TV came on the cause power_on, and later ones none", function()
+			local s = setup()
+			s.tv.input = "CAST"
+			s.poller:start()
+			serve(s)
+			assert.equal("cast", s.poller:state().input)
+			s.tv.power = 0 -- turned off
+			advance(s, 10000)
+			s.changes = {}
+			s.tv.power, s.tv.input = 1, "HDMI-2" -- on again, by its remote: on its last physical input
+			advance(s, 30000)
+			assert.same({ field = "input", new = "hdmi2", old = "cast", cause = "power_on" }, changes_of(s, "input")[1])
+			s.tv.input = "HDMI-1" -- someone at the TV
+			advance(s, 10000)
+			assert.same({ field = "input", new = "hdmi1", old = "hdmi2" }, changes_of(s, "input")[2])
+		end)
+
+		it("holds an input read while a Control4 ON settles, then reports it with the cause power_on", function()
+			local s = setup()
+			s.tv.input = "CAST"
+			s.poller:start()
+			serve(s)
+			s.tv.power = 0
+			advance(s, 10000)
+			s.changes = {}
+			s.env.settling = true -- the ON's Input Switch Delay
+			s.tv.power, s.tv.input = 1, "HDMI-2"
+			advance(s, 30000)
+			assert.same({}, changes_of(s, "input"))
+			assert.equal("cast", s.poller:state().input)
+			assert.equal(1, #changes_of(s, "power"), "power and the rest are reported as ever")
+			s.env.settling = false
+			advance(s, 10000)
+			assert.same({ { field = "input", new = "hdmi2", old = "cast", cause = "power_on" } }, changes_of(s, "input"))
+		end)
+
+		it("takes the first input after the TV came on even when it did not change, so later ones have no cause", function()
+			local s = setup()
+			s.poller:start()
+			serve(s)
+			s.tv.power = 0
+			advance(s, 10000)
+			s.tv.power = 1
+			advance(s, 30000)
+			s.changes = {}
+			s.tv.input = "HDMI-3"
+			advance(s, 10000)
+			assert.same({ { field = "input", new = "hdmi3", old = "hdmi1" } }, changes_of(s, "input"))
 		end)
 	end)
 

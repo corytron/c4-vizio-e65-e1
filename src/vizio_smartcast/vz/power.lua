@@ -64,7 +64,10 @@
 --   local power = require("vz.power").new(ctx)
 --   ctx.client       vz.client: client:request(desc, done) for power_mode
 --                    reads, client:keys({ "POWER_ON" } | { "POWER_OFF" }, done),
---                    client:paired() when it has it (required)
+--                    client:paired() and client:reachable() when it has them
+--                    (required; reachable() false = its last transfer got no
+--                    answer, so a no_host answer is vz.address withholding a
+--                    TV that stopped answering: silence, not a missing address)
 --   ctx.poller       vz.poller: poller:kick() when a sequence lands (optional)
 --   ctx.address      address:macs() -> a list of MAC strings, or a table with
 --                    wired / eth / wifi fields, or one string (optional)
@@ -133,6 +136,17 @@
 -- setting reads Eco (ET P3, P11); nil (Unknown) after confirmed silence
 -- otherwise: never Off without evidence (ET P14). Silence is confirmed by
 -- SILENT_CONFIRM reads in a row without an answer, or by the poller's nil.
+-- A read counts as one without an answer when it timed out or found no
+-- route (TRANSPORT); when it answered no_host while the client's last
+-- transfer got no answer (client:reachable() false: vz.address withholds a
+-- TV that stopped answering until its identity answers again, so nothing
+-- can be sent, which is no answer either; a no_host with no such verdict is
+-- a missing address, never silence); and, inside a Control4 OFF whose
+-- POWER_OFF was answered while the Power Mode setting reads Eco, when it
+-- answered a failure (ECO_FADING): an E65 in Eco answers power_mode with a
+-- FAILURE for about 7 s while it shuts its network down, then goes silent
+-- (hardware 2026-12-06), and the OFF is confirmed by that, as by silence.
+-- Quick Start answers 0 and is untouched by this.
 --
 -- What Control4 is told, and when (R02 §4, §9.3; EC4 "What is safe to tell
 -- Director"):
@@ -181,9 +195,11 @@
 --   OFF - a fresh read shows 0 (or the truth is Standby and the TV is
 --         silent): landed, nothing sent. It shows 1: POWER_OFF, the same
 --         retry rule; landed at a read of 0 or at confirmed silence after the
---         key (Eco); OFF_DEADLINE_MS: failed (Status, no event: the contract
---         has no Power-Off Failed). Silence of unknown cause before any key:
---         nothing sent, nothing notified.
+--         key (Eco, "The truth" above for what counts as silence);
+--         OFF_DEADLINE_MS: failed (Status, no event: the contract has no
+--         Power-Off Failed), "stayed on" only if the TV last read 1, else "not
+--         answering". Silence of unknown cause before any key: nothing sent,
+--         nothing notified.
 --       - An OFF that replaces an ON whose key or Wake-on-LAN went out waits
 --         CONFIRM_MS from it for the boot: a read of 1 there gets POWER_OFF
 --         as soon as the TV takes it (§6: held and sent, last one wins); 0 or
@@ -313,6 +329,9 @@ local PHRASES = {
 local TRANSPORT = { timeout = true, unreachable = true }
 local NOTHING_LEARNED = { unpaired = true, refused = true, cancelled = true, superseded = true, dropped = true,
 	error = true }
+-- power_mode answers that count as silence after this driver's POWER_OFF in
+-- Eco (see "The truth" in the header).
+local ECO_FADING = { failure = true }
 
 -- Ported from corytron/c4-awolvision-driver@e6b117d
 -- src/awol_ltv3500/projector/wol.lua (M.mac): "00:00:5E:00:53:B1",
@@ -556,6 +575,25 @@ end
 function P:eco()
 	local s = self:try("power_mode_setting", self._ctx.power_mode_setting)
 	return type(s) == "string" and string.find(string.lower(s), "eco", 1, true) ~= nil
+end
+
+-- The client's verdict that its last transfer got no answer (vz.client
+-- reachable() false); a client without the method has no verdict.
+function P:client_down()
+	local c = self._client
+	if type(c.reachable) ~= "function" then
+		return false
+	end
+	local ok, v = pcall(c.reachable, c)
+	return ok and v == false
+end
+
+-- A read answered `kind` inside a Control4 OFF whose POWER_OFF the TV took,
+-- with the Power Mode setting Eco: the TV shutting its network down.
+function P:eco_fading(kind)
+	local it = self._intent
+	return ECO_FADING[kind] == true and it ~= nil and it.kind == "off" and it.keys > 0 and not it.key_busy
+		and self:eco()
 end
 
 function P:delays()
@@ -821,7 +859,13 @@ function P:on_read(r)
 	elseif TRANSPORT[r.kind] then
 		self:saw_silence("read", r.kind)
 	elseif r.kind == "no_host" then
-		self:saw_nowhere()
+		if self:client_down() then
+			self:saw_silence("read", r.kind) -- the TV stopped answering: vz.address withholds it
+		else
+			self:saw_nowhere()
+		end
+	elseif self:eco_fading(r.kind) then
+		self:saw_silence("read", r.kind)
 	elseif not NOTHING_LEARNED[r.kind] then
 		self:saw_unknown(r.kind)
 	end
@@ -1361,7 +1405,9 @@ end
 function P:fail_reason(it)
 	local l = self._last
 	if it.kind == "off" then
-		if self._truth == true or (l and l.on == true) then
+		-- "stayed on" only when the TV last read on: an On truth that the
+		-- reads since did not confirm (failures, silence) is no such evidence
+		if (l and l.on == true) or (l == nil and self._truth == true) then
 			return "still_on"
 		end
 		return (l and l.no_host) and "no_address" or "not_answering"

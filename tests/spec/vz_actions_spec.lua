@@ -429,6 +429,254 @@ describe("vz.actions", function()
 		end)
 	end)
 
+	describe("restart by its name (the E65-E1's System > Reboot TV, 2026-12-06)", function()
+		local TIMEOUT = { ok = false, kind = "timeout" }
+		local REBOOT = { CNAME = "reboot_tv", NAME = "Reboot TV", TYPE = "T_ACTION_V1" }
+
+		local function listing(items)
+			return { ok = true, kind = "ok", items = items }
+		end
+
+		-- tv_menus without any fixed restart path, its System menu listed as
+		-- the E65 shows it: Reboot TV first, then decoys.
+		local function e65_menus(system_items)
+			local menus = tv_menus()
+			menus[D .. "admin_and_privacy/soft_power_cycle"] = nil
+			menus[S .. "system"] = listing(system_items or {
+				REBOOT,
+				{ CNAME = "check_for_updates", NAME = "Check for Updates", TYPE = "T_ACTION_V1" },
+				{ CNAME = "power_mode", NAME = "Power Mode", TYPE = "T_LIST_V1" },
+				{ CNAME = "reset_and_admin", NAME = "Reset & Admin", TYPE = "T_MENU_V1" },
+			})
+			menus[D .. "system/reboot_tv"] = item({ CNAME = "reboot_tv", NAME = "Reboot TV", TYPE = "T_ACTION_V1",
+				HASHVAL = 21 })
+			return menus
+		end
+
+		local function read_paths(client)
+			local out = {}
+			for _, desc in ipairs(client.requests) do
+				out[desc.path] = (out[desc.path] or 0) + 1
+			end
+			return out
+		end
+
+		local function probe(a)
+			local result
+			a:probe(true, function(ok, kind) result = { ok, kind } end)
+			return result
+		end
+
+		it("finds Reboot TV in System when no fixed path answers, records it like one, and fires it", function()
+			local a, rows, client, _, persist = setup({ menus = e65_menus() })
+			assert.are.same({ true }, probe(a))
+			local e = a:menu("restart")
+			assert.is_true(e.found)
+			assert.are.equal("system/reboot_tv", e.path)
+			assert.are.equal("T_ACTION_V1", e.type)
+			local read = read_paths(client)
+			for _, p in ipairs({ "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv",
+				"system/reboot_tv" }) do
+				assert.are.equal(1, read[D .. p], p)
+			end
+			assert.are.equal(1, read[S .. "system"])
+			assert.is_nil(read[D .. "system"])   -- the static listing named it
+			assert.is_nil(read[D .. "system/check_for_updates"])
+			assert.are.same({}, client.sets)
+			local found_line
+			for _, line in ipairs(a:diagnostics()) do
+				if line:find("^menu restart:") then
+					found_line = line
+				end
+			end
+			assert.are.equal("menu restart: system/reboot_tv, T_ACTION_V1", found_line)
+			assert.are.equal("Reboot TV", persist.values[actions_mod.MENUS_KEY].restart.name)
+			a:run("Restart TV")
+			assert.are.equal(1, #client.sets)
+			assert.are.equal(D .. "system/reboot_tv", client.sets[1].put.path)
+			assert.are.same({ REQUEST = "ACTION", HASHVAL = 99 }, client.sets[1].put.body)
+			assert.are.equal("Restart TV: the TV is restarting", rows:last())
+			local b = setup({ persist = persist, menus = e65_menus() })
+			assert.are.equal("system/reboot_tv", b:menu("restart").path)
+		end)
+
+		it("reads the dynamic listing when the static one names no such item, then Admin & Privacy and Support", function()
+			local menus = e65_menus()
+			menus[S .. "system"] = nil
+			menus[D .. "system"] = listing({ REBOOT })
+			local a, _, client = setup({ menus = menus })
+			assert.are.same({ true }, probe(a))
+			assert.are.equal("system/reboot_tv", a:menu("restart").path)
+			local read = read_paths(client)
+			for _, m in ipairs({ "system", "admin_and_privacy", "support" }) do
+				assert.are.equal(1, read[S .. m], m)
+				assert.are.equal(1, read[D .. m], m)
+			end
+
+			local support = e65_menus()
+			support[S .. "system"] = nil
+			support[D .. "support"] = listing({ { CNAME = "restart_now", NAME = " restart tv ", TYPE = "T_ACTION_V1" } })
+			support[D .. "support/restart_now"] = item({ CNAME = "restart_now", NAME = "Restart TV", TYPE = "T_ACTION_V1" })
+			local c = setup({ menus = support })
+			probe(c)
+			assert.are.equal("support/restart_now", c:menu("restart").path)
+		end)
+
+		it("never adopts a decoy: a reset, factory, clear, update, delete or erase, a partial name, no action", function()
+			local decoys = {
+				{ CNAME = "factory_reset", NAME = "Reset TV to Factory Settings", TYPE = "T_ACTION_V1" },
+				{ CNAME = "factory_reset", NAME = "Restart", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reboot_clear", NAME = "Reboot", TYPE = "T_ACTION_V1" },
+				{ CNAME = "restart_update", NAME = "Restart TV", TYPE = "T_ACTION_V1" },
+				{ CNAME = "erase_and_restart", NAME = "restart", TYPE = "T_ACTION_V1" },
+				{ CNAME = "delete_reboot", NAME = "REBOOT", TYPE = "T_ACTION_V1" },
+				{ CNAME = "system_reset", NAME = "Soft Power Cycle", TYPE = "T_ACTION_V1" },
+				{ CNAME = "check_for_updates", NAME = "Check for Updates", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reboot_tv_now", NAME = "Reboot TV now", TYPE = "T_ACTION_V1" },
+				{ CNAME = "tv_reboot", NAME = "TV Reboot", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reboot_tv", NAME = "Rebooot TV", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reboot_reset", NAME = "Reboot & Reset", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reboot_tv", NAME = "Reboot TV", TYPE = "T_MENU_V1" },
+				{ CNAME = "reboot_tv", NAME = "Reboot TV", TYPE = "T_LIST_V1" },
+				{ CNAME = "reboot_tv", NAME = "Reboot TV" },
+				{ CNAME = "reboot_tv", TYPE = "T_ACTION_V1" },
+				{ CNAME = "../reboot", NAME = "Reboot TV", TYPE = "T_ACTION_V1" },
+				{ NAME = "Reboot TV", TYPE = "T_ACTION_V1" },
+				{ CNAME = "reset_and_admin", NAME = "Reset & Admin", TYPE = "T_MENU_V1" },
+			}
+			for _, decoy in ipairs(decoys) do
+				local menus = e65_menus({ decoy, { CNAME = "power_mode", NAME = "Power Mode", TYPE = "T_LIST_V1" } })
+				menus[D .. "system"] = listing({ decoy })
+				menus[D .. "system/reboot_tv"] = nil
+				if type(decoy.CNAME) == "string" then
+					menus[D .. "system/" .. decoy.CNAME] = item(decoy)
+				end
+				local a, rows, client = setup({ menus = menus })
+				local where = tostring(decoy.CNAME) .. " " .. tostring(decoy.NAME) .. " " .. tostring(decoy.TYPE)
+				assert.are.same({ true }, probe(a), where)
+				assert.is_false(a:menu("restart").found, where)
+				assert.is_false((actions_mod.restart_rule(decoy)), where)
+				if type(decoy.CNAME) == "string" then
+					assert.is_nil(read_paths(client)[D .. "system/" .. decoy.CNAME], where)
+				end
+				a:run("Restart TV")
+				assert.are.equal("Restart TV: not offered by this TV", rows:last(), where)
+				assert.are.same({}, client.sets, where)
+			end
+		end)
+
+		it("adopts none when two items are named as a restart, in one menu or across menus, and logs it", function()
+			local two = e65_menus({ REBOOT, { CNAME = "restart", NAME = "Restart", TYPE = "T_ACTION_V1" } })
+			local a, _, client, log = setup({ menus = two })
+			assert.are.same({ true }, probe(a))
+			assert.is_false(a:menu("restart").found)
+			assert.is_nil(read_paths(client)[D .. "system/reboot_tv"])
+			assert.is_truthy(log.text():find("2 items named as a restart, so none is used", 1, true))
+
+			local across = e65_menus()
+			across[D .. "support"] = listing({ { CNAME = "restart_now", NAME = "Restart TV", TYPE = "T_ACTION_V1" } })
+			local b = setup({ menus = across })
+			probe(b)
+			assert.is_false(b:menu("restart").found)
+
+			-- one of the two a decoy: still none
+			local with_decoy = e65_menus({ REBOOT, { CNAME = "factory_reset", NAME = "Restart", TYPE = "T_ACTION_V1" } })
+			local c = setup({ menus = with_decoy })
+			probe(c)
+			assert.is_false(c:menu("restart").found)
+		end)
+
+		it("lets a fixed path win when one answers, without reading any listing", function()
+			for _, fixed in ipairs({ "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv" }) do
+				local menus = e65_menus()
+				menus[D .. fixed] = item({ CNAME = fixed:match("([^/]+)$"), TYPE = "T_ACTION_V1", HASHVAL = 22 })
+				local a, _, client = setup({ menus = menus })
+				probe(a)
+				assert.are.equal(fixed, a:menu("restart").path)
+				local read = read_paths(client)
+				for _, m in ipairs({ "system", "admin_and_privacy", "support" }) do
+					assert.is_nil(read[S .. m], fixed)
+					assert.is_nil(read[D .. m], fixed)
+				end
+				assert.is_nil(read[D .. "system/reboot_tv"], fixed)
+			end
+		end)
+
+		it("leaves restart not offered when a listing or the item cannot be read, and reads the rest", function()
+			local client = stub_client({ menus = e65_menus(),
+				by_name = { ["menu_static:system"] = TIMEOUT, ["menu_get:system"] = TIMEOUT } })
+			local a, rows = setup({ client = client })
+			assert.are.same({ true }, probe(a))
+			assert.is_false(a:menu("restart").found)
+			assert.is_true(a:menu("sleep_timer").found)
+			assert.is_true(a:menu("bass").found)
+			a:run("Restart TV")
+			assert.are.equal("Restart TV: not offered by this TV", rows:last())
+			assert.are.same({}, client.sets)
+
+			local item_fails = stub_client({ menus = e65_menus(), by_name = { ["menu_get:system/reboot_tv"] = TIMEOUT } })
+			local b = setup({ client = item_fails })
+			assert.are.same({ true }, probe(b))
+			assert.is_false(b:menu("restart").found)
+
+			local gone = e65_menus()
+			gone[D .. "system/reboot_tv"] = nil
+			local c = setup({ menus = gone })
+			probe(c)
+			assert.is_false(c:menu("restart").found)
+		end)
+
+		it("keeps the path an earlier search found while a listing cannot be read, drops it once it is gone", function()
+			local client = stub_client({ menus = e65_menus() })
+			local a = setup({ client = client })
+			probe(a)
+			assert.are.equal("system/reboot_tv", a:menu("restart").path)
+			client.by_name["menu_static:system"] = TIMEOUT
+			client.by_name["menu_get:system"] = TIMEOUT
+			assert.are.same({ true }, probe(a))
+			assert.are.equal("system/reboot_tv", a:menu("restart").path)
+			client.by_name["menu_static:system"] = nil
+			client.by_name["menu_get:system"] = nil
+			client.menus[S .. "system"] = listing({ { CNAME = "power_mode", NAME = "Power Mode", TYPE = "T_LIST_V1" } })
+			probe(a)
+			assert.is_false(a:menu("restart").found)
+		end)
+
+		it("keeps a found path across a restart only when it still passes the rule", function()
+			local function loaded(entry)
+				local b = setup({ persist = memory_persist({ [actions_mod.MENUS_KEY] = { restart = entry } }) })
+				return b:menu("restart")
+			end
+			local good = loaded({ found = true, path = "system/reboot_tv", type = "T_ACTION_V1", name = "Reboot TV" })
+			assert.are.equal("system/reboot_tv", good.path)
+			assert.is_nil(loaded({ found = true, path = "system/factory_reset", type = "T_ACTION_V1", name = "Restart" }))
+			assert.is_nil(loaded({ found = true, path = "network/reboot_tv", type = "T_ACTION_V1", name = "Reboot TV" }))
+			assert.is_nil(loaded({ found = true, path = "system/reboot_tv", type = "T_ACTION_V1", name = "Reset" }))
+			assert.is_nil(loaded({ found = true, path = "system/reboot_tv", type = "T_ACTION_V1" }))
+			assert.is_nil(loaded({ found = true, path = "system/reboot_tv", type = "T_MENU_V1", name = "Reboot TV" }))
+			assert.is_nil(loaded({ found = true, path = "system/a/reboot_tv", type = "T_ACTION_V1", name = "Reboot TV" }))
+			assert.are.equal("support/restart_tv", loaded({ found = true, path = "support/restart_tv" }).path)
+		end)
+
+		it("has the rule: exact names, trimmed and in any case, of an action with a plain CNAME", function()
+			for _, name in ipairs({ "Reboot TV", "  reboot tv ", "RESTART TV", "Reboot", "restart", "Soft Power Cycle" }) do
+				assert.is_true((actions_mod.restart_rule({ CNAME = "reboot_tv", NAME = name, TYPE = "T_ACTION_V1" })), name)
+			end
+			assert.is_true((actions_mod.restart_rule({ cname = "reboot_tv", name = "Reboot TV", type = "t_action_v1" })))
+			for _, name in ipairs({ "Reboot TV now", "Reboot the TV", "Reboot  TV", "Reboo", "TV", "", "Restart TV?" }) do
+				assert.is_false((actions_mod.restart_rule({ CNAME = "reboot_tv", NAME = name, TYPE = "T_ACTION_V1" })), name)
+			end
+			for _, word in ipairs(actions_mod.NEVER_ADOPT) do
+				local ok, why = actions_mod.restart_rule({ CNAME = "reboot_" .. word:upper(), NAME = "Reboot TV",
+					TYPE = "T_ACTION_V1" })
+				assert.is_false(ok, word)
+				assert.are.equal("it mentions " .. word, why)
+			end
+			assert.is_false((actions_mod.restart_rule(nil)))
+			assert.is_false((actions_mod.restart_rule({ CNAME = 7, NAME = "Reboot", TYPE = "T_ACTION_V1" })))
+		end)
+	end)
+
 	describe("menu writes", function()
 		it("write a choice in the TV's own spelling, read back", function()
 			local a, _, client = setup()
@@ -651,6 +899,28 @@ describe("vz.actions", function()
 				assert.is_nil(text:find(secret, 1, true), secret)
 			end
 			assert.are.equal("Diagnostics: written to the Lua log", rows:last())
+		end)
+
+		it("prints a value for lists and values, never for an action", function()
+			local client = stub_client()
+			client.menus[D .. "timers/blank_screen"] = item({ CNAME = "blank_screen", TYPE = "T_ACTION_V1",
+				VALUE = "T_ACTION_V1", HASHVAL = 14 })
+			client.menus[D .. "admin_and_privacy/soft_power_cycle"] = item({ CNAME = "soft_power_cycle",
+				TYPE = "T_ACTION_V1", VALUE = "T_ACTION_V1", HASHVAL = 12 })
+			local a = setup({ client = client })
+			a:probe(true)
+			local by = {}
+			for _, line in ipairs(a:diagnostics()) do
+				local feature = line:match("^menu ([%w_]+):")
+				if feature then
+					by[feature] = line
+				end
+			end
+			assert.are.equal("menu blank_screen: timers/blank_screen, T_ACTION_V1", by.blank_screen)
+			assert.are.equal("menu restart: admin_and_privacy/soft_power_cycle, T_ACTION_V1", by.restart)
+			assert.is_truthy(by.power_mode:find(", value Eco Mode$"))
+			assert.is_truthy(by.sleep_timer:find(", value Off$"))
+			assert.is_truthy(by.bass:find(", value 0$"))
 		end)
 
 		it("writes its lines with log.always, so they show with Debug Mode off", function()

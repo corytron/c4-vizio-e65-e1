@@ -426,6 +426,15 @@ class KeysTest(PairedCase):
         keys(self.tv, self.token, (4, 0))
         self.assertFalse(self.tv.blank)
 
+    def test_exit_is_4_3_and_9_0_is_taken_and_ignored(self):
+        # The E65-E1, 2026-12-06: (4,3) closed the settings menu; (9,0) was accepted and did nothing.
+        before = self.tv.snapshot()
+        self.assertEqual(keys(self.tv, self.token, (4, 3), (9, 0)).result, "SUCCESS")
+        self.assertEqual([k["name"] for k in self.tv.keys], ["EXIT", None])
+        after = self.tv.snapshot()
+        for key in ("power", "input", "volume", "mute", "app", "picture_mode", "violations"):
+            self.assertEqual(before[key], after[key], key)
+
     def test_text_and_the_route_without_its_slash(self):
         keylist = [{"CODESET": 0, "CODE": ord(c), "ACTION": "KEYPRESS"} for c in "a 1"]
         self.assertEqual(call(self.tv, "PUT", "/key_command", {"KEYLIST": keylist}, self.token).result, "SUCCESS")
@@ -658,6 +667,40 @@ class MenuTest(PairedCase):
         self.assertEqual(call(self.tv, "PUT", M + "/" + path, legacy, self.token).result, "PROXY_ERROR")
         self.tv.patch({"options": {"action_verb": "modify"}})
         self.assertEqual(call(self.tv, "PUT", M + "/" + path, action, self.token).result, "INVALID_PARAMETER")
+
+    def test_system_lists_reboot_tv_first_under_no_fixed_path_then_the_decoys(self):
+        for tree in (S, M):
+            with self.subTest(tree=tree):
+                listing = call(self.tv, "GET", tree + "/system", token=self.token).body["ITEMS"]
+                first = (listing[0]["CNAME"], listing[0]["NAME"], listing[0]["TYPE"])
+                self.assertEqual(first, ("reboot_tv", "Reboot TV", model.ACTION))
+                kinds = {i["NAME"]: i["TYPE"] for i in listing}
+                self.assertEqual(kinds["Check for Updates"], model.ACTION)
+                self.assertEqual(kinds["Reset & Admin"], model.MENU)
+        inner = call(self.tv, "GET", S + "/system/reset_and_admin", token=self.token).body["ITEMS"]
+        self.assertEqual([(i["NAME"], i["TYPE"]) for i in inner], [("Reset TV to Factory Settings", model.ACTION)])
+        for fixed in ("system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv"):
+            self.assertEqual(read(self.tv, self.token, fixed).status, 404, fixed)
+
+    def test_reboot_tv_powers_off_and_on(self):
+        path = "system/reboot_tv"
+        h = item(read(self.tv, self.token, path))["HASHVAL"]
+        r = call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
+        self.assertEqual(r.result, "SUCCESS")
+        state = self.tv.snapshot()
+        self.assertEqual((state["reboots"], state["power"], state["violations"]), (1, True, []))
+        keys(self.tv, self.token, (11, 0))
+        call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
+        self.assertEqual((self.tv.reboots, self.tv.power), (1, False))  # standby: SUCCESS, nothing done
+
+    def test_a_decoy_action_is_a_violation_and_the_factory_reset_acts(self):
+        for path in model.DANGEROUS_ACTIONS:
+            h = item(read(self.tv, self.token, path))["HASHVAL"]
+            call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
+        self.assertEqual([v["kind"] for v in self.tv.violations], ["dangerous_action", "dangerous_action"])
+        self.assertEqual(self.tv.reboots, 0)
+        self.assertEqual(self.tv.snapshot()["paired"], [])  # the factory reset forgot every pairing
+        self.assertEqual(self.tv.power_mode, "eco")
 
     def test_hashlist_and_unchecked_hashvals(self):
         r = read(self.tv, self.token, "audio/volume")

@@ -336,7 +336,7 @@ the token encrypted and reads one keyed value to prove it.
 | --- | --- | --- | --- |
 | N1 | Cable or Wi-Fi drop while on | Silence, then answers again, perhaps at a new address | **A**: P14, then A4; after any silence the identity is checked before anything keyed |
 | N2 | The controller reboots or Director restarts while the TV is on | The TV notices nothing (no session exists to lose) | **A**: the sibling's L12: read, report, never re-send a desired state |
-| N3 | Wake-on-LAN across segments, or over Wi-Fi | Does not arrive (SDK) | **A**: a failed power-on names it (P6). **F**: unicast-only Wake-on-LAN |
+| N3 | Wake-on-LAN across segments, or over Wi-Fi | Does not arrive (SDK). Hardware, 2026-12-06: the E65-E1 on Wi-Fi in Eco mode woke in 6 s from the controller's packets (wired controller, the access point passed the broadcast), so over Wi-Fi it can arrive | **A**: a failed power-on names it (P6). **F**: unicast-only Wake-on-LAN |
 | N4 | Broadcast and multicast cost | Every query reaches every host | **A**: searches capped (section 8); the sweep is a click |
 | N5 | The controller's own address changes, or a replacement controller | Nothing on the TV refers to the controller (no notification target exists, F16) | **A**: nothing; the token is the controller-independent part, the sibling's L16 covers its storage |
 

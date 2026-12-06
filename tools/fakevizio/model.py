@@ -33,11 +33,15 @@ What it answers:
                     the input becomes cast. Leaving the cast input ends the app.
   menu              GET/PUT /menu_native/dynamic/tv_settings[/<path>] and GET /menu_native/static/... for
                     the choices and ranges: picture (picture_mode and the sliders), audio, timers
-                    (sleep_timer, auto_power_off_timer, blank_screen), devices, system (power_mode
-                    "Eco Mode"/"Quick Start", cec, system_information/tv_information). A write is
+                    (sleep_timer, auto_power_off_timer, blank_screen), devices, system (first the action
+                    "Reboot TV" under CNAME reboot_tv [assumed: no fixed path of the driver], then the decoy
+                    action "Check for Updates", power_mode "Eco Mode"/"Quick Start", cec,
+                    system_information/tv_information, and reset_and_admin with the action "Reset TV to
+                    Factory Settings"). Reboot TV powers the TV off and on (TV.reboots counts it); firing a
+                    decoy is a violation (DANGEROUS_ACTIONS), and the factory reset also acts. A write is
                     {"REQUEST": "MODIFY", "VALUE": v, "HASHVAL": h}: HASHVAL missing INVALID_PARAMETER,
                     stale HASHVAL_ERROR, a value not offered INVALID_PARAMETER, out of range
-                    VALUE_OUT_OF_RANGE, a read-only item READ_ONLY_ERROR. blank_screen takes "ACTION" or
+                    VALUE_OUT_OF_RANGE, a read-only item READ_ONLY_ERROR. An action takes "ACTION" or
                     "MODIFY" (option action_verb).
   HASHVAL           an integer per item. Option hashval_mode "write" (the default, the contract's rule):
                     it changes on every write, even one back to an earlier value, so a stale cached one
@@ -65,7 +69,8 @@ max_paired paired devices answers TOO_MANY_PAIRED_DEVICES at start [assumed].
 
 Violations (TV.violations): what the contract forbids the driver, recorded when it arrives whatever the
 TV does with it: "demo_key" (4,17), "power_toggle" (11,2), "url_launch" (NAME_SPACE 4 with APP_ID 3001
-or 17, R§7). The e2e harness asserts the list stays empty.
+or 17, R§7), "dangerous_action" (any PUT to System > Check for Updates or Reset & Admin > Reset TV to
+Factory Settings, R§8.3). The e2e harness asserts the list stays empty.
 
 API (the server holds a lock around every call; the model has none):
   TV(model=, serial=, diid=, cast_name=, firmware=, api_version=, power=True, power_mode="quickstart",
@@ -128,13 +133,15 @@ URL_APP_IDS = ("3001", "17")  # NAME_SPACE 4: loads MESSAGE as a URL (R§7)
 
 KEY_ACTIONS = ("KEYPRESS", "KEYDOWN", "KEYUP")
 MAX_CODESET = 13
+# (4,3) is EXIT on the E65-E1 (it closed the settings menu, owner watching, 2026-12-06); (9,0) was taken
+# and ignored there, so it has no name here: logged unnamed, no effect.
 KEY_NAMES = {
     (2, 0): "FF", (2, 1): "REW", (2, 2): "PAUSE", (2, 3): "PLAY", (2, 9): "STOP", (2, 10): "NEXT",
     (2, 11): "PREV", (3, 0): "DOWN", (3, 1): "LEFT", (3, 2): "OK", (3, 7): "RIGHT", (3, 8): "UP",
-    (4, 0): "BACK", (4, 3): "SMARTCAST", (4, 4): "CC", (4, 6): "INFO", (4, 8): "MENU", (4, 15): "HOME",
+    (4, 0): "BACK", (4, 3): "EXIT", (4, 4): "CC", (4, 6): "INFO", (4, 8): "MENU", (4, 15): "HOME",
     (4, 17): "DEMO", (5, 0): "VOL_DOWN", (5, 1): "VOL_UP", (5, 2): "MUTE_OFF", (5, 3): "MUTE_ON",
     (5, 4): "MUTE_TOGGLE", (6, 0): "PIC_MODE", (6, 1): "WIDE", (6, 2): "PIC_SIZE", (7, 1): "INPUT_NEXT",
-    (8, 0): "CH_DOWN", (8, 1): "CH_UP", (8, 2): "CH_PREV", (9, 0): "EXIT", (11, 0): "POWER_OFF",
+    (8, 0): "CH_DOWN", (8, 1): "CH_UP", (8, 2): "CH_PREV", (11, 0): "POWER_OFF",
     (11, 1): "POWER_ON", (11, 2): "POWER_TOGGLE",
 }  # fmt: skip
 POWER_ON_KEYS = ((11, 1), (11, 2))
@@ -188,6 +195,11 @@ OPTION_CHOICES = {
     "action_verb": ("both", "modify", "action"),
     "app_on_hdmi": ("null", "absent", "input"),
 }
+
+# The System menu's restart action (build_menu) and the actions a driver must never fire: firing one is a
+# violation; the factory reset also does what it says (TV.factory_reset).
+REBOOT_CNAME = "reboot_tv"
+DANGEROUS_ACTIONS = ("system/check_for_updates", "system/reset_and_admin/reset_to_factory_settings")
 
 MENU, LIST, LIST_X, VALUE, VALUE_ABS, STRING, ACTION, DEVICE = (
     "T_MENU_V1", "T_LIST_V1", "T_LIST_X_V1", "T_VALUE_V1", "T_VALUE_ABS_V1", "T_STRING_V1", "T_ACTION_V1",
@@ -349,6 +361,10 @@ def build_menu():
             n("name_input", "Name Input", MENU, children=[]),
         ]),
         n("system", "System", MENU, children=[
+            # The E65-E1 lists "Reboot TV" first (owner watching, 2026-12-06); its CNAME is unknown, so this one
+            # [assumed] is on purpose none of the driver's fixed restart paths: the driver must find it by name.
+            n(REBOOT_CNAME, "Reboot TV", ACTION),
+            n("check_for_updates", "Check for Updates", ACTION),  # a decoy: never fired (DANGEROUS_ACTIONS)
             n("power_mode", "Power Mode", LIST, POWER_MODES["quickstart"], elements=list(POWER_MODES.values())),
             n("cec", "CEC", LIST, "Enable", elements=["Enable", "ARC Only", "Disable"]),  # CNAME [assumed]
             n("system_information", "System Information", MENU, children=[
@@ -356,6 +372,9 @@ def build_menu():
                     n("serial_number", "Serial Number", STRING, readonly=True),
                     n("version", "Version", STRING, readonly=True),
                 ]),
+            ]),
+            n("reset_and_admin", "Reset & Admin", MENU, children=[  # MAN; the children's CNAMEs [assumed]
+                n("reset_to_factory_settings", "Reset TV to Factory Settings", ACTION),
             ]),
         ]),
     ])  # fmt: skip
@@ -462,6 +481,7 @@ class TV:
         self.boot_until = 0.0
         self.blank = False
         self.demo = False
+        self.reboots = 0
         self.woke_by_pairing = False
         self.paired = collections.OrderedDict()  # device id -> {"device_name", "token"}
         self.pairing = None
@@ -549,6 +569,13 @@ class TV:
         self.boot_until = self.now() + self.options["boot_delay_s"]
         self.woke_by_pairing = woke
         self._say("power on (%s)" % why)
+
+    def _reboot(self):
+        """System > Reboot TV: off and on again, booting for option boot_delay_s [assumed: R does not know
+        how long the E65 stays away]; counted in TV.reboots."""
+        self.reboots += 1
+        self._power_off("reboot")
+        self._power_on("reboot")
 
     def _power_off(self, why):
         self.woke_by_pairing = False
@@ -1176,6 +1203,8 @@ class TV:
         return answer(uri=uri, ITEMS=items, PARAMETERS=dict(PARAMETERS))
 
     def _menu_put(self, path, node, entry, data, uri, commit):
+        if path in DANGEROUS_ACTIONS:
+            self._violation("dangerous_action", "PUT %s: the driver never fires it (R§8.3)" % path)
         request = data.get("REQUEST")
         if entry is not None or node.kind == MENU:
             return answer("READ_ONLY_ERROR" if entry is not None else "INVALID_PARAMETER", uri=uri)
@@ -1198,6 +1227,10 @@ class TV:
             acts, note = self._gate(commit)
             if acts and node.cname == "blank_screen":
                 self.blank = True
+            elif acts and path == "system/" + REBOOT_CNAME:
+                self._reboot()
+            elif acts and path == DANGEROUS_ACTIONS[1]:
+                self.factory_reset()
             return answer(uri=uri, note=note)
         value = data.get("VALUE")
         if path == CURRENT_INPUT:
@@ -1282,6 +1315,7 @@ class TV:
             "booting_s": round(max(0.0, self.boot_until - now), 3) if self.power else 0.0,
             "blank": self.blank,
             "demo": self.demo,
+            "reboots": self.reboots,
             "input": self.input,
             "input_value": self._input_value(),
             "pending_input": pending,

@@ -58,6 +58,10 @@ local function sim(opts)
 		paired = function()
 			return h.paired
 		end,
+		-- vz.client's verdict on its last transfer (nil: none yet)
+		reachable = function()
+			return h.reachable
+		end,
 	}
 	h.ctx = {
 		client = h.client,
@@ -782,6 +786,110 @@ describe("vz.power", function()
 			assert.same({}, note_names(h))
 			assert.same({}, h.events)
 			assert.same({ kind = "power_failed", detail = "TV not answering: not switched off" }, last(h.statuses))
+		end)
+
+		-- Hardware 2026-12-06 (the E65-E1, Power Mode Eco): POWER_OFF answered
+		-- 200 at 0.1 s, power_mode then answered FAILURE about every 1.2 s from
+		-- 3.6 s to 10.4 s, the TV went silent (a timeout at 16.4 s, then
+		-- vz.address withheld it), and the OFF failed at 20 s as "the TV
+		-- stayed on".
+		it("confirms an OFF in Eco by power_mode answering failure after the key, as the E65 does", function()
+			local h = sim()
+			h.setting = "Eco Mode"
+			h.tv.takes_keys = false -- the TV's answers after the key are scripted here
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(0)
+			assert.same({ "POWER_OFF" }, key_names(h))
+			h.run(2000) -- still reads 1 for a few seconds
+			h.tv.read_answer = { ok = false, kind = "failure", code = 500 } -- shutting its network down
+			h.run(1000)
+			assert.same({ "ON" }, note_names(h), "one failure is not enough")
+			assert.equal("stopping", h.power:state().phase)
+			h.run(1000)
+			assert.same({ "ON", "OFF" }, note_names(h))
+			assert.is_true(h.notes[2].info.answer)
+			assert.same({ "Powered Off" }, h.events)
+			assert.equal("Standby", h.rows["Power State"])
+			assert.equal("Turned off (TV went silent: Eco)", last(h.actions))
+			assert.equal("idle", h.power:state().phase)
+			assert.same({ "POWER_OFF" }, key_names(h), "no second key")
+			h.tv.read_answer = nil
+			h.tv.silent = true
+			h.run(60000)
+			assert.is_false(h.power:state().on, "the silence after it stays standby")
+		end)
+
+		it("keeps reading through failure answers unless the setting is Eco, and lands at the read of 0", function()
+			local h = sim()
+			h.setting = "Quick Start"
+			h.tv.takes_keys = false
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(1000)
+			h.tv.read_answer = { ok = false, kind = "failure" }
+			h.run(5000)
+			assert.equal("stopping", h.power:state().phase)
+			assert.same({ "ON" }, note_names(h))
+			h.tv.read_answer = nil
+			h.tv.power = 0
+			h.run(1000)
+			assert.same({ "ON", "OFF" }, note_names(h))
+			assert.equal("Turned off in 7 s", last(h.actions))
+		end)
+
+		it("takes no_host after the client lost the TV as silence: the OFF lands instead of failing as still on", function()
+			local h = sim()
+			h.tv.takes_keys = false -- the setting not read: failures alone decide nothing
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(3000)
+			h.tv.read_answer = { ok = false, kind = "failure" }
+			h.run(7000)
+			assert.equal("stopping", h.power:state().phase)
+			h.tv.read_answer = nil
+			h.tv.silent = true -- one read times out...
+			h.run(1000)
+			assert.equal("stopping", h.power:state().phase)
+			h.reachable = false -- ...so the client says the TV does not answer...
+			h.tv.silent = false
+			h.tv.read_answer = { ok = false, kind = "no_host" } -- ...and vz.address withholds it
+			h.run(1000)
+			assert.same({ "ON", "OFF" }, note_names(h))
+			assert.same({ "Powered Off" }, h.events)
+			assert.equal("Turned off (TV went silent: Eco)", last(h.actions))
+			assert.is_false(h.power:state().on)
+		end)
+
+		it("takes no_host without the client's verdict as no address, never as silence", function()
+			local h = sim()
+			h.tv.takes_keys = false
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(1000)
+			h.tv.read_answer = { ok = false, kind = "no_host" }
+			h.run(20000)
+			assert.same({ "ON" }, note_names(h))
+			assert.same({}, h.events)
+			assert.same({ kind = "power_failed", detail = "No TV address: run Find TV" }, last(h.statuses))
+		end)
+
+		it("names an OFF whose TV last answered without a power state not answering, not stayed on", function()
+			local h = sim()
+			h.tv.takes_keys = false
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(1000)
+			h.tv.read_answer = { ok = false, kind = "failure" }
+			h.run(20000)
+			assert.same({ kind = "power_failed", detail = "TV not answering: not switched off" }, last(h.statuses))
+			assert.equal("Not switched off: TV not answering", last(h.actions))
+			assert.same({ "ON" }, note_names(h))
 		end)
 
 		it("fails, with no event, when the TV stays on after both keys", function()

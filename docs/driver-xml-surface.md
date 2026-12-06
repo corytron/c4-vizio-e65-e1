@@ -484,9 +484,8 @@ values reach ExecuteCommand under the parameter names (`App`, `Key`,
 							<item>Menu</item>
 							<item>Info</item>
 							<item>Home</item>
-							<item>SmartCast</item>
-							<item>Closed Captions</item>
 							<item>Exit</item>
+							<item>Closed Captions</item>
 							<item>Play</item>
 							<item>Pause</item>
 							<item>Fast Forward</item>

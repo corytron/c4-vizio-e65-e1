@@ -461,8 +461,21 @@ sees the TV go off by itself should not take it for an error.
 | Toggle | key `(11, 2)` | **SRC** |
 | Power mode setting | `system/power_mode` (section 1.8) | **SRC** |
 | Picture off, sound on | `blank_screen` action (section 8.3) | **SRC** |
-| Reboot | `admin_and_privacy/soft_power_cycle` action ("Reboot TV", EXV issue #42, newer menus); pre-2020 path unknown | **SRC** |
+| Reboot | `admin_and_privacy/soft_power_cycle` action ("Reboot TV", EXV issue #42, newer menus); `support/restart_tv` on newer firmware (other open-source clients; file not yet cited); on the E65 an action "Reboot TV", the first item of the on-screen System menu, under a CNAME not yet read (see below) | paths **SRC**; the E65's menu item **LIVE (owner, 2026-12-06)** |
 
+- Reboot on the E65-E1 (firmware 11.0, API 2.3): the owner saw "Reboot TV"
+  as the first item of the TV's System menu (2026-12-06), while the driver's
+  probe found neither `system/soft_power_cycle` nor
+  `admin_and_privacy/soft_power_cycle` (both absent). Its CNAME cannot be
+  read without the controller's token, so the driver tries the fixed paths
+  (those two and `support/restart_tv`), then reads the listings of
+  `system`, `admin_and_privacy` and `support` (static tree, then dynamic) and
+  adopts the one `T_ACTION_V1` whose `NAME`, trimmed and case-folded, is
+  exactly "reboot tv", "restart tv", "reboot", "restart" or "soft power
+  cycle", never one whose `NAME` or `CNAME` holds reset, factory, clear,
+  update, delete or erase, and none when two match (`vz.actions`,
+  `actions.restart_rule`). The CNAME it adopts shows in Diagnostics
+  ("menu restart: system/<cname>, T_ACTION_V1"); record it here once seen.
 - `power_mode` reflects the panel: 0 in standby, 1 when on, matching the
   observation of section 1.8 (coordinator). Whether it is 1 during the
   pairing wake, during blank screen (VZA §29: it stays 1) and during the
@@ -975,7 +988,7 @@ disagree or the E65's firmware is untested; **no** = not available.
 | CEC / ARC mode | the System > CEC menu (path to find in the walk) | test |
 | Input at power-on | `system/power/input_at_power_on` (newer) | test (may not exist) |
 | Cast name | deviceinfo `CAST_NAME`; `cast/device_name` | read **LIVE**; write out of scope |
-| Reboot | `soft_power_cycle` action | test (path) |
+| Reboot | "Reboot TV" action, first in System (seen on screen 2026-12-06); `soft_power_cycle` absent at both fixed paths; found by name (section 3) | test (CNAME, verb) |
 | Push events | WebSocket 8005 | test (optional) |
 | Bulk state | `/state_extended` | **no** (404, **LIVE**) |
 | Installed app list | none | **no** |

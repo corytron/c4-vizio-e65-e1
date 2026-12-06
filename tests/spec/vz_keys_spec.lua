@@ -17,7 +17,7 @@ describe("vz.keys", function()
 		{ "MUTE_ON", 5, 3 }, { "MUTE_OFF", 5, 2 }, { "MUTE_TOGGLE", 5, 4 },
 		{ "UP", 3, 8 }, { "DOWN", 3, 0 }, { "LEFT", 3, 1 }, { "RIGHT", 3, 7 }, { "OK", 3, 2 },
 		{ "BACK", 4, 0 }, { "MENU", 4, 8 }, { "INFO", 4, 6 }, { "HOME", 4, 15 },
-		{ "SMARTCAST", 4, 3, true }, { "EXIT", 9, 0, true }, { "CC", 4, 4, true },
+		{ "EXIT", 4, 3 }, { "CC", 4, 4, true },
 		{ "PLAY", 2, 3 }, { "PAUSE", 2, 2 }, { "FF", 2, 0 }, { "REW", 2, 1 },
 		{ "STOP", 2, 9, true }, { "NEXT", 2, 10, true }, { "PREV", 2, 11, true },
 		{ "CH_UP", 8, 1 }, { "CH_DOWN", 8, 0 }, { "CH_PREV", 8, 2 },

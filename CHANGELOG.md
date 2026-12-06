@@ -30,10 +30,11 @@ listed; what a prerelease brought is in the release that follows it.
   discrete mute, all read back from the TV (#2).
 - **Power on and off** with discrete commands only, each confirmed by
   reading the TV back: Control4 is told the TV is on only once the TV says
-  so. Power-on from standby needs the TV's Quick Start power mode, which the
-  `Use Quick Start Mode` action sets on a click; when the TV does not
-  answer, the driver sends Wake-on-LAN to its wired and Wi-Fi MAC
-  addresses. A power-on that has not landed after 20 seconds is reported
+  so: on in about 3 seconds and off in about 2.5 on the E65-E1 in Quick
+  Start, which the `Use Quick Start Mode` action sets on a click; when the
+  TV does not answer, the driver sends Wake-on-LAN to its wired and Wi-Fi
+  MAC addresses. Mute and input changes the TV shows while switching on or
+  off are not reported as changes. A power-on that has not landed after 20 seconds is reported
   with its reason and fires `Power-On Failed`. `Power On Delay (s)` holds
   Control4's "on" for a source that needs the TV settled first (#2).
 - **The full remote key set**: the arrows, OK, Back, Menu, Info, Home,
@@ -63,8 +64,10 @@ listed; what a prerelease brought is in the release that follows it.
   failed; address changed), 8 variables, 5 conditionals, and commands to
   launch any of fifty built-in apps or any other app by its ids, send a
   key, type text, set the volume, set the picture mode from the TV's own
-  list, blank the screen and light it again, set the sleep timer, and
-  select an input directly (#2).
+  list (each input keeps its own), blank the screen and light it again,
+  set the sleep timer, restart the TV where its menu offers it (found by
+  its exact name, "Reboot TV" on the E65-E1, never a reset), and select an
+  input directly (#2).
 - **Icons**: the TV's own picture, a crisp low-poly drawing of a slim flat
   panel on two feet, in Composer and on Navigators, drawn for each size
   Control4 asks for (#2).
@@ -80,7 +83,9 @@ listed; what a prerelease brought is in the release that follows it.
   what waits for them is marked "Not yet verified" in the Documentation tab
   (#2).
 - A TV in Eco power mode (the factory setting) leaves the network when off:
-  nothing can switch it on over the network, and there is no IR fallback
+  the driver wakes it by Wake-on-LAN (the E65-E1 woke in about 6 seconds,
+  even over Wi-Fi), learns that it is off only from its silence, and cannot
+  tell it from a TV that is unplugged; Quick Start is the better setting
   (#2).
 - Apps are launched by programming commands; apps as Control4 sources come
   in a later release (#2).

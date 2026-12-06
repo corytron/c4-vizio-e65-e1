@@ -26,7 +26,7 @@ local DIID = "00000000-0000-4000-8000-0000000000B1"
 local MAC = "00:00:5E:00:53:B1"
 local VARIABLES = { "POWER", "INPUT", "INPUT_NAME", "APP", "VOLUME", "MUTE", "ONLINE", "POWER_MODE" }
 local EVENT = { powered_on = 0, powered_off = 1, turned_on_outside = 2, turned_off_outside = 3,
-	power_on_failed = 12, address_changed = 13 }
+	input_changed = 4, input_changed_outside = 5, mute_changed = 8, power_on_failed = 12, address_changed = 13 }
 
 local function capture_log()
 	local lines = {}
@@ -49,7 +49,14 @@ end
 -- The TV, answering the fake's transfers by path the way research §0-§6
 -- describes the E65 (deviceinfo and power_mode without a token, the rest
 -- with it; a Quick Start set answers in standby too). Its keys and the
--- requests it saw are recorded.
+-- requests it saw are recorded. Options beyond the state: power_mode_menu
+-- (the Power Mode setting it answers, e.g. "Eco Mode"), eco_off (POWER_OFF
+-- as the E65 takes it in Eco on hardware 2026-12-06: it mutes itself and
+-- still reads on for ECO_ON_MS, answers power_mode with FAILURE until
+-- ECO_FAIL_MS, then is silent until tv.off_at is cleared), apps (it answers
+-- /app/current with tv.app).
+local ECO_ON_MS, ECO_FAIL_MS = 1500, 8500
+
 local function new_tv(c4, opts)
 	local tv = { power = 1, input = "HDMI-2", volume = 20, mute = "Off", keys = {}, requests = {}, silent = false }
 	for k, v in pairs(opts or {}) do
@@ -62,9 +69,20 @@ local function new_tv(c4, opts)
 		return json.encode({ STATUS = { RESULT = result, DETAIL = result } })
 	end
 	local NAMES = { hdmi1 = "HDMI-1", hdmi2 = "HDMI-2", hdmi3 = "HDMI-3", hdmi4 = "HDMI-4", comp = "COMP" }
+	-- Where an Eco power-off is: nil (none), "on", "failing" or "gone".
+	function tv.eco_phase()
+		if tv.off_at == nil then
+			return nil
+		end
+		local since = c4.now_ms - tv.off_at
+		return (since < ECO_ON_MS and "on") or (since < ECO_FAIL_MS and "failing") or "gone"
+	end
 	local function answer(t)
 		local path = t.url:match("^https://[^/]+(/.*)$") or ""
 		if path == "/state/device/power_mode" then
+			if tv.eco_phase() == "failing" then
+				return 200, plain("FAILURE")
+			end
 			return 200, ok({ { CNAME = "power_mode", TYPE = "T_VALUE_V1", NAME = "Power Mode", VALUE = tv.power } })
 		elseif path == "/state/device/deviceinfo" then
 			return 200, ok({ { VALUE = { MODEL_NAME = "E65-E1", API_VERSION = "2.3.0", CAST_NAME = "Room A TV",
@@ -87,6 +105,8 @@ local function new_tv(c4, opts)
 				tv.keys[#tv.keys + 1] = k.CODESET .. "," .. k.CODE
 				if k.CODESET == 11 and k.CODE == 1 then
 					tv.power = 1
+				elseif k.CODESET == 11 and k.CODE == 0 and tv.eco_off then
+					tv.off_at, tv.mute = c4.now_ms, "On"
 				elseif k.CODESET == 11 and k.CODE == 0 then
 					tv.power = 0
 				end
@@ -109,6 +129,12 @@ local function new_tv(c4, opts)
 			return 200, ok({ { CNAME = "volume", VALUE = tv.volume, HASHVAL = 12 } })
 		elseif path:find("/audio/mute", 1, true) then
 			return 200, ok({ { CNAME = "mute", VALUE = tv.mute, HASHVAL = 13 } })
+		elseif path:find("/system/power_mode", 1, true) and tv.power_mode_menu then
+			return 200, ok({ { CNAME = "power_mode", TYPE = "T_LIST_V1", NAME = "Power Mode", VALUE = tv.power_mode_menu,
+				ELEMENTS = { "Eco Mode", "Quick Start" }, HASHVAL = 14 } })
+		elseif path == "/app/current" and tv.apps then
+			return 200, json.encode({ STATUS = { RESULT = "SUCCESS", DETAIL = "Success" },
+				ITEM = { TYPE = "T_APP_V1", VALUE = tv.app } })
 		end
 		return 404, "<html>404 Not Found</html>"
 	end
@@ -122,7 +148,7 @@ local function new_tv(c4, opts)
 			end
 			for _, t in ipairs(open) do
 				tv.requests[#tv.requests + 1] = t.method .. " " .. t.url
-				if tv.silent then
+				if tv.silent or tv.eco_phase() == "gone" then
 					t:fail(7, "Couldn't connect to server")
 				else
 					t:respond(answer(t))
@@ -447,6 +473,70 @@ describe("the v1 driver's wiring", function()
 			assert.equal(1, count(c4.events_fired, EVENT.turned_off_outside))
 			assert.equal(1, count(c4.events_fired, EVENT.powered_off))
 			assert.same({}, tv.keys, "nothing sent to the TV for an outside change")
+			env.OnDriverDestroyed("DIT_UPDATING")
+		end)
+	end)
+
+	-- Hardware 2026-12-06 (the E65-E1, Power Mode Eco): POWER_OFF answered,
+	-- mute read false -> true a second later (MUTE_CHANGED, Mute Changed),
+	-- power_mode answered FAILURE for about 7 s, then the TV went silent and
+	-- the OFF failed at 20 s as "the TV stayed on"; at the next wake mute read
+	-- true -> false and the input cast -> hdmi2 fired Input Changed Outside
+	-- Control4.
+	describe("an Eco power-off and the next wake", function()
+		local function fired_since(c4, from, id)
+			return count({ unpack(c4.events_fired, from + 1) }, id)
+		end
+
+		it("ends the OFF as off, tells no shutdown mute, and takes the input it wakes on as no outside change", function()
+			local env, c4, tv = start({ ["TV Address"] = TV_IP }, { paired = true,
+				tv = { input = "CAST", power_mode_menu = "Eco Mode", eco_off = true } })
+			tv.run(3000)
+			assert.equal("On", env.Properties["Power State"])
+			assert.truthy(tostring(env.Properties["Power Mode"]):find("Eco"), "the setting was read")
+			local mark, events = #c4.proxy_messages(PROXY), #c4.events_fired
+			env.ReceivedFromProxy(PROXY, "OFF", {})
+			tv.run(6000)
+			assert.same({ "11,0" }, tv.keys, "POWER_OFF once")
+			assert.equal("Standby", env.Properties["Power State"])
+			assert.equal("Turned off (TV went silent: Eco)", env.Properties["Last Action"])
+			tv.run(30000) -- the TV goes silent; the deadline passes
+			assert.equal("Standby", env.Properties["Power State"])
+			assert.same({ "OFF" }, notified(c4, mark), "OFF told once, no MUTE_CHANGED")
+			assert.equal(1, fired_since(c4, events, EVENT.powered_off))
+			assert.equal(0, fired_since(c4, events, EVENT.turned_off_outside))
+			assert.equal(0, fired_since(c4, events, EVENT.mute_changed))
+			assert.equal(0, fired_since(c4, events, EVENT.power_on_failed))
+
+			-- the next wake, by the TV's own remote, on its last physical input
+			tv.off_at, tv.power, tv.mute, tv.input = nil, 1, "Off", "HDMI-2"
+			local mark2, events2 = #c4.proxy_messages(PROXY), #c4.events_fired
+			tv.run(70000)
+			assert.equal("On", env.Properties["Power State"])
+			local told = notified(c4, mark2)
+			assert.equal(1, count(told, "ON"))
+			assert.equal(1, count(told, "INPUT_CHANGED"), "the input it came up on is told")
+			assert.equal(0, count(told, "MUTE_CHANGED"))
+			assert.equal(1, fired_since(c4, events2, EVENT.turned_on_outside))
+			assert.equal(1, fired_since(c4, events2, EVENT.input_changed))
+			assert.equal(0, fired_since(c4, events2, EVENT.input_changed_outside))
+			assert.equal(0, fired_since(c4, events2, EVENT.mute_changed))
+			assert.same({ "11,0" }, tv.keys, "nothing sent for the outside wake")
+			env.OnDriverDestroyed("DIT_UPDATING")
+		end)
+
+		it("logs a poll's app by its name, never a table's address", function()
+			local env, _, tv = start({ ["TV Address"] = TV_IP, ["Debug Mode"] = "On" }, { paired = true,
+				tv = { apps = true, app = { NAME_SPACE = 3, APP_ID = "1" } } })
+			local lines = capture_log()
+			tv.run(3000)
+			assert.is_true(has_line(lines, "poll: app nil %-> Netflix"))
+			tv.app = nil -- the app closed
+			tv.run(31000)
+			assert.is_true(has_line(lines, "poll: app Netflix %-> nil"))
+			for _, line in ipairs(lines) do
+				assert.is_nil(line:find("table: 0x", 1, true), line)
+			end
 			env.OnDriverDestroyed("DIT_UPDATING")
 		end)
 	end)

@@ -228,7 +228,7 @@ Every step here shows a PIN on the TV: the owner at the TV, the room free.
     `Debug Mode`. Only `TV Address`, `Find And Follow Address`, `Input
     Switch Delay (s)`, `Power On Delay (s)` and `Debug Mode` are editable.
     With the Composer window at 1280 px, record any value cut short.
-    `Power Mode` reads `Quick Start` or `Eco: network power-on impossible`
+    `Power Mode` reads `Quick Start` or `Eco: on by Wake-on-LAN only`
     (hidden on a TV that has no such setting).
     `Inputs` reads `HDMI <n>: <bound device> (TV: <the TV's label>)` for
     each input, read after late init (record what an input with nothing

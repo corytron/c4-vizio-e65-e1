@@ -5,8 +5,10 @@
 -- of docs/research/01-smartcast-api.md section 4 (R§4): where the sources
 -- agree a key has no flag; where they disagree, or the code is unverified on
 -- 2017 firmware, the key carries `test = true`, so the driver may offer it
--- and the hardware session decides (R§13 step 17). Nothing here is verified
--- on the E65 yet.
+-- and the hardware session decides (R§13 step 17). Verified on the E65-E1
+-- (firmware 11.0, owner watching, 2026-12-06): POWER_ON, POWER_OFF, VOL_*,
+-- the mute keys (all three toggle there), UP, DOWN, RIGHT, OK, BACK, MENU,
+-- INFO, HOME and EXIT as (4,3). Still unverified: CC (no captioned source).
 --
 -- Two codes are never sent (keys.FORBIDDEN), and vz.proto.key_command refuses
 -- them whatever the caller passes:
@@ -67,16 +69,16 @@ def("RIGHT", 3, 7)
 def("OK", 3, 2)
 
 -- Navigation (codeset 4). (4,3) and (4,4) mean different things in different
--- sources; (4,17) is forbidden (see above).
+-- sources; (4,17) is forbidden (see above). (4,3) is EXIT on the E65-E1: it
+-- closed the open settings menu and did nothing else, while (9,0), the EXIT
+-- of most sources, was accepted and ignored (hardware 2026-12-06). SmartCast
+-- Home is HOME (4,15), so no separate SMARTCAST key is offered.
 def("BACK", 4, 0)
 def("MENU", 4, 8)
 def("INFO", 4, 6)
 def("HOME", 4, 15)
-def("SMARTCAST", 4, 3, TEST)
+def("EXIT", 4, 3)
 def("CC", 4, 4, TEST)
-
--- Codeset 9 is "color" in the oldest source, EXIT in the others.
-def("EXIT", 9, 0, TEST)
 
 -- Transport (codeset 2): the first four agree everywhere; stop, next and
 -- previous come from one key survey only.
