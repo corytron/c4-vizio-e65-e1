@@ -1,5 +1,8 @@
 # 02 · The Control4 side: the `tv` proxy contract for a VIZIO SmartCast TV
 
+> **Changed 2026-12-06 (owner):** the driver declares no HDMI audio inputs (3000 to 3003). Snap One's sample TV driver (XML `15_common_xml/_34-connections.md`) has HDMI 1 to 4 as video inputs only and an audio input only for its composite input; HDMI carries its sound with the picture. Only 3004 (Component audio) stays, and `audio_consumer_count` is 1. The rows below that name 3000 to 3003 record the research as written.
+
+
 Research note 02, written 2026-12-05, before any driver code. Read-only desk
 research: nothing was sent to the TV or the controller for it. It says what a
 fully compliant, best-practice Control4 TV driver must do, which proxy,

@@ -392,7 +392,7 @@ Every step here switches the TV: only with the room free.
     a receiver in the room: which device gets the room's volume with the
     TV as Video Audio End Point and with the receiver. With a source on an
     HDMI input and the TV's speakers: the source's sound reaches the TV's
-    speakers through the HDMI audio input (3000 to 3003). Record the end
+    speakers through the HDMI input itself (there are no HDMI audio inputs). Record the end
     points Composer shows.
     - **Open.**
 

@@ -149,7 +149,7 @@ describe("VIZIO E65-E1 driver", function()
 			end)())
 		end)
 
-		it("declares the connections of section 2: the proxy, ten inputs, three outputs, the room", function()
+		it("declares the connections of section 2: the proxy, six inputs (no HDMI audio), three outputs, the room", function()
 			local ids, by_id = {}, {}
 			for body in bare:match("<connections>(.-)</connections>"):gmatch("<connection[%s>].-</connection>") do
 				local id = tonumber(field(body, "id"))
@@ -173,10 +173,11 @@ describe("VIZIO E65-E1 driver", function()
 				assert.same({ "6", "False", "True", "False" }, { out.type, out.consumer, out.audio, out.video },
 					"audio output " .. id .. " provides audio")
 			end
-			for _, id in ipairs({ 1000, 1001, 1002, 1003, 1004, 3000, 3001, 3002, 3003, 3004 }) do
+			for _, id in ipairs({ 1000, 1001, 1002, 1003, 1004, 3004 }) do
 				assert.equal("True", shape(id).consumer, "input " .. id .. " consumes")
 			end
-			assert.same({ 5001, 1000, 1001, 1002, 1003, 1004, 3000, 3001, 3002, 3003, 3004, 4000, 4001, 4002, 7000 }, ids)
+			assert.same({ 5001, 1000, 1001, 1002, 1003, 1004, 3004, 4000, 4001, 4002, 7000 }, ids)
+			assert.truthy(bare:find("<audio_consumer_count>1</audio_consumer_count>", 1, true))
 			assert.truthy(bare:find("<capabilities>", 1, true))
 			assert.truthy(bare:find("<has_discrete_input_select>True</has_discrete_input_select>", 1, true))
 			assert.truthy(bare:find("navigator_display_option", 1, true), "the icon set")

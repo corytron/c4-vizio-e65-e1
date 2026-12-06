@@ -23,8 +23,10 @@ listed; what a prerelease brought is in the release that follows it.
   or VIZIO account, no IR and no HDMI-CEC. Control4 OS 3.3.0 or newer. Made and tested for the E65-E1 only (#2, #9).
 - **Inputs** HDMI 1 to HDMI 4 and Component, each its own discrete input
   chosen by Control4's routing and read back from the TV;
-  `Input Switch Delay (s)` sets how long after a power-on the input is set
-  (#2).
+  `Input Switch Delay (s)` sets how long after a power-on the input is set.
+  An HDMI input carries its sound with the picture, so Composer lists HDMI 1
+  to 4 once, as video inputs, and only Component has a separate audio input,
+  as in Snap One's sample TV driver (#2, #19).
 - **Volume and mute** when the TV is the room's audio end point: the level
   from 0 to 100 for sliders, single steps, held buttons that ramp, and
   discrete mute, all read back from the TV (#2).

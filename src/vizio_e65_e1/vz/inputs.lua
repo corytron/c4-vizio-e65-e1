@@ -6,9 +6,9 @@
 -- keyed by binding id, that never changes in an update (R02 section 7.2;
 -- connections cannot be removed or redefined, FUND
 -- 14_updating_released_drivers/_2-DRIVERUPDATECONSIDERATIONS.md):
---   video 1000 / audio 3000 -> hdmi1      video 1003 / audio 3003 -> hdmi4
---   video 1001 / audio 3001 -> hdmi2      video 1004 / audio 3004 -> comp
---   video 1002 / audio 3002 -> hdmi3
+--   video 1000 -> hdmi1      video 1003 -> hdmi4
+--   video 1001 -> hdmi2      video 1004 / audio 3004 -> comp
+--   video 1002 -> hdmi3      (HDMI carries its sound: no HDMI audio inputs)
 -- The video and audio ids of one port are one input (R02 section 7.2, AWOL
 -- A6): switch once and answer with the id that was asked for.
 --
@@ -31,9 +31,9 @@
 -- An unknown list (nil) refuses nothing: the TV's own answer decides.
 --
 -- Guidelines (docs/c4-av-guidelines.md): T6 (a fixed table from binding id
--- to TV input, video and audio ids one input), T39 (inputs 1000-1004 and
--- 3000-3004 in their ranges), T40/T41 (one video and one audio input per
--- physical input, named as the back panel names it), T49 (static bindings
+-- to TV input), T39 (inputs 1000-1004 and 3004 in their ranges), T40/T41
+-- (a video input per physical input, named as the back panel names it, and
+-- an audio input only where the sound travels apart: Component), T49 (static bindings
 -- only), T71 (programming text in Control4's words: "HDMI 2", not hdmi2).
 --
 -- Pure: no C4 call, no state beyond the constant tables. inputs.new(ctx)
@@ -44,7 +44,7 @@
 --   inputs.ORDER                   the five cnames in back-panel order
 --   inputs.cname_of(binding)       cname or nil (a number or a numeric string)
 --   inputs.video_of(cname)         1000..1004 or nil
---   inputs.audio_of(cname)         3000..3004 or nil
+--   inputs.audio_of(cname)         3004 for comp, else nil
 --   inputs.is_mapped(cname)        true for the five mapped inputs
 --   inputs.label(cname)            "HDMI 2", "Component", "SmartCast", ...
 --   inputs.list()                  { { cname, label, video, audio }, ... }
@@ -80,17 +80,25 @@ local LABELS = {
 inputs.FIRST_VIDEO = 1000
 inputs.FIRST_AUDIO = 3000
 
+-- Audio inputs: only Component has one (its analog L/R, 3004). An HDMI
+-- input carries its sound with the picture, so the HDMI inputs are video
+-- connections only, as in Snap One's sample TV driver (XML
+-- 15_common_xml/_34-connections.md; owner, 2026-12-06).
+local AUDIO_INPUTS = { comp = inputs.FIRST_AUDIO + 4 }
+
 inputs.VIDEO = {}
 inputs.AUDIO = {}
 local VIDEO_OF = {}
 local AUDIO_OF = {}
 for i, cname in ipairs(inputs.ORDER) do
 	local video = inputs.FIRST_VIDEO + i - 1
-	local audio = inputs.FIRST_AUDIO + i - 1
+	local audio = AUDIO_INPUTS[cname]
 	inputs.VIDEO[video] = cname
-	inputs.AUDIO[audio] = cname
 	VIDEO_OF[cname] = video
-	AUDIO_OF[cname] = audio
+	if audio then
+		inputs.AUDIO[audio] = cname
+		AUDIO_OF[cname] = audio
+	end
 end
 
 -- A binding id as a whole number, or nil.

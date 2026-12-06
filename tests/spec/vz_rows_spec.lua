@@ -423,9 +423,9 @@ describe("vz.rows", function()
 			assert.are.same({ 7001 }, asked)
 		end)
 
-		it("reads an audio-only binding too, and the TV's own labels", function()
+		it("reads the TV's own labels", function()
 			local rows, c4, _, log = setup()
-			bind(c4, 7002, "Xbox", 3003)
+			bind(c4, 7002, "Xbox", 1003)
 			rows:on_change("inputs", {
 				{ cname = "hdmi1", name = "HDMI-1", label = "BLU-RAY" },
 				{ cname = "hdmi4", name = "HDMI-4", label = "HDMI-4" },
@@ -566,7 +566,8 @@ describe("vz.rows", function()
 	describe("helpers", function()
 		it("maps inputs by binding id, CNAME and label through vz.inputs", function()
 			assert.are.equal("hdmi2", rows_mod.input_by_binding(1001).cname)
-			assert.are.equal("hdmi2", rows_mod.input_by_binding(3001).cname)
+			assert.is_nil(rows_mod.input_by_binding(3001))
+			assert.are.equal("comp", rows_mod.input_by_binding(3004).cname)
 			assert.are.equal("comp", rows_mod.input_by_label("component").cname)
 			assert.are.equal("hdmi3", rows_mod.input_by_label("HDMI3").cname)
 			assert.is_nil(rows_mod.input_by_label("HDMI 9"))
