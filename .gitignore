@@ -1,4 +1,12 @@
+# Ported from corytron/c4-appletv-companion@8d4845c .gitignore, with this
+# repository's own lines kept.
+# Private notes, captures and pairing tokens: never tracked.
 local/
 build/
+*.c4z
+luacov.*.out
+.DS_Store
 __pycache__/
 .ruff_cache/
+.venv/
+**/devkey.lua
