@@ -67,6 +67,64 @@
 		<audio_consumer_count>1</audio_consumer_count>
 		<audio_provider_count>3</audio_provider_count>
 		<video_provider_count>0</video_provider_count>
+		<!-- Navigator's transport controls and button bar (proxy protocol
+		     31.5_dynamic_transport_controls, OS 3.2.3+; #24, v1 D17). -->
+		<transports>
+			<supported>DPAD, PLAY, PAUSE, STOP, SCAN_FWD, SCAN_REV, SKIP_FWD, SKIP_REV</supported>
+			<button_bar>
+				<buttons>
+					<button>
+						<id>HOME</id>
+						<name>Home</name>
+						<command>HOME</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>SETTINGS</id>
+						<name>Settings</name>
+						<command>MENU</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>BACK</id>
+						<name>Back</name>
+						<command>BACK</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>INFO</id>
+						<name>Info</name>
+						<command>INFO</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>HDMI1</id>
+						<name>HDMI 1</name>
+						<command>INPUT_HDMI1</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>HDMI2</id>
+						<name>HDMI 2</name>
+						<command>INPUT_HDMI2</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>HDMI3</id>
+						<name>HDMI 3</name>
+						<command>INPUT_HDMI3</command>
+						<type>PROXY</type>
+					</button>
+					<button>
+						<id>HDMI4</id>
+						<name>HDMI 4</name>
+						<command>INPUT_HDMI4</command>
+						<type>PROXY</type>
+					</button>
+				</buttons>
+				<default_buttons>HOME, SETTINGS, BACK, INFO, HDMI1, HDMI2, HDMI3, HDMI4</default_buttons>
+			</button_bar>
+		</transports>
 		<!-- docs/icons-design.md; UI button proxy 104_ui_button_proxy_capabilities. -->
 		<navigator_display_option proxybindingid="5001">
 			<display_icons>

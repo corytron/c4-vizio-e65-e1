@@ -171,6 +171,11 @@ local PRESS = {
 	UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT", ENTER = "OK",
 	MENU = "MENU", SETTINGS = "MENU", BACK = "BACK", CANCEL = "BACK", INFO = "INFO",
 	EXIT = "EXIT", HOME = "HOME",
+	-- The E65 has no guide: Navigator's and the remotes' Guide opens
+	-- SmartCast Home; Input presses the TV's input key, which opens its input
+	-- picker on screen rather than cycling blindly (T14, R01 section 4).
+	-- Owner, 2026-12-06 (#24).
+	GUIDE = "HOME", PULSE_INPUT = "INPUT_NEXT",
 	PLAY = "PLAY", PAUSE = "PAUSE", STOP = "STOP", SCAN_FWD = "FF", SCAN_REV = "REW",
 	SKIP_FWD = "NEXT", SKIP_REV = "PREV",
 	-- No tuner (T17), but the channel keys act inside apps (R01 section 4).
@@ -192,8 +197,12 @@ tvproxy.HELD_NAV = { UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT" }
 -- overshoots); their STOP_<x> is logged.
 tvproxy.START_ONCE = {
 	ENTER = "OK", MENU = "MENU", SETTINGS = "MENU", BACK = "BACK", CANCEL = "BACK", INFO = "INFO",
-	EXIT = "EXIT", HOME = "HOME", CH_UP = "CH_UP", CH_DOWN = "CH_DOWN", SCAN_FWD = "FF", SCAN_REV = "REW",
+	EXIT = "EXIT", HOME = "HOME", GUIDE = "HOME", CH_UP = "CH_UP", CH_DOWN = "CH_DOWN", SCAN_FWD = "FF", SCAN_REV = "REW",
 }
+
+-- The Navigator button bar's input buttons (driver.xml <transports>, #24):
+-- each switches the TV straight to that input, as SET_INPUT would.
+tvproxy.INPUT_BUTTONS = { INPUT_HDMI1 = 1000, INPUT_HDMI2 = 1001, INPUT_HDMI3 = 1002, INPUT_HDMI4 = 1003 }
 
 tvproxy.VOLUME_STEP = { PULSE_VOL_UP = 1, PULSE_VOL_DOWN = -1 }
 tvproxy.VOLUME_HOLD = { START_VOL_UP = "VOL_UP", START_VOL_DOWN = "VOL_DOWN", SET_VOL_UP = "VOL_UP",
@@ -212,8 +221,8 @@ tvproxy.LOG_ONLY = {
 
 -- Refused with a trace, by reason (T9, T14, T17).
 tvproxy.REFUSED = {
-	PULSE_INPUT = "input_cycle", TV_VIDEO = "input_cycle", INPUT_TOGGLE = "input_cycle",
-	GUIDE = "no_key", PAGE_UP = "no_key", PAGE_DOWN = "no_key", START_PAGE_UP = "no_key",
+	TV_VIDEO = "input_cycle", INPUT_TOGGLE = "input_cycle",
+	PAGE_UP = "no_key", PAGE_DOWN = "no_key", START_PAGE_UP = "no_key",
 	START_PAGE_DOWN = "no_key", PIP = "no_key", PVR = "no_key", RECORD = "no_key",
 	PROGRAM_A = "no_key", PROGRAM_B = "no_key", PROGRAM_C = "no_key", PROGRAM_D = "no_key",
 	SET_CHANNEL = "tuner", TUNE_UP = "tuner", TUNE_DOWN = "tuner", PRESET_UP = "tuner",
@@ -1355,6 +1364,8 @@ local function route(self, name, params, depth)
 		return set_input(self, name, params)
 	elseif name == "PASSTHROUGH" then
 		return passthrough(self, params, depth)
+	elseif tvproxy.INPUT_BUTTONS[name] then
+		return set_input(self, "SET_INPUT", { INPUT = tvproxy.INPUT_BUTTONS[name] })
 	elseif tvproxy.LOG_ONLY[name] then
 		return log_only(self, name, params)
 	elseif tvproxy.VOLUME_STEP[name] then
