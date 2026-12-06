@@ -865,6 +865,7 @@ class ControlModelTest(unittest.TestCase):
 # -- the HTTPS server -------------------------------------------------------------------------------
 
 UNVERIFIED = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+UNVERIFIED.minimum_version = ssl.TLSVersion.TLSv1_2
 UNVERIFIED.check_hostname = False
 UNVERIFIED.verify_mode = ssl.CERT_NONE
 
@@ -924,9 +925,11 @@ class ServerTest(ServerCase):
 
     def test_the_certificate_fails_verification_as_the_tvs_does(self):
         strict = ssl.create_default_context()
+        strict.minimum_version = ssl.TLSVersion.TLSv1_2
         with self.assertRaises(ssl.SSLCertVerificationError):
             https_with(strict, self.srv.port)
         trusted = ssl.create_default_context(cafile=CERTS.ca)
+        trusted.minimum_version = ssl.TLSVersion.TLSv1_2
         with self.assertRaises(ssl.SSLCertVerificationError) as caught:  # no subjectAltName: the host check
             https_with(trusted, self.srv.port)
         self.assertIn("mismatch", str(caught.exception).lower())
