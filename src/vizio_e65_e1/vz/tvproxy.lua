@@ -136,6 +136,18 @@ local tvproxy = {}
 
 tvproxy.BINDING = 5001
 tvproxy.DEFAULT_OUTPUT = 4000      -- the first audio output (D13; TVEV _0-HEADER.md)
+
+-- The proxy's own variables for the level and the mute, as the house's
+-- OS 3.4.3 Director numbers them (read in Composer, 2026-12-06; the TV
+-- proxy documents no ids). After an in-place driver update Director re-adds
+-- them at 0 while the proxy keeps the level it last took, and it drops a
+-- note equal to that level, so the variable stays 0 (#23, hardware). So
+-- SYNC_CHECK_MS after the first level and mute notes the driver reads them
+-- back [API 36_variable/_5-GetDeviceVariable.md] and, where they differ,
+-- sends a step off and then the real value, once per start.
+tvproxy.VAR_VOLUME = 1002
+tvproxy.VAR_MUTE = 1008
+tvproxy.SYNC_CHECK_MS = 5000
 tvproxy.POWER_EXPECT_MS = 60000    -- D7's 20 s deadline + D15's Power On Delay (30 s max) + margin
 tvproxy.INPUT_EXPECT_MS = 60000    -- a held input waits for the power-on and Input Switch Delay (10 s max)
 tvproxy.PENDING_AUDIO_MS = 60000   -- a level or mute kept for a TV that is starting
@@ -513,7 +525,7 @@ end
 
 -- Notifications -----------------------------------------------------------------
 
-local flush_on, write_level, write_mute
+local flush_on, write_level, write_mute, schedule_sync
 
 -- Whether a reported change is an outside one (see the header).
 local function outside_of(self, field, value, reference, explicit)
@@ -609,6 +621,78 @@ local function power_note(self, on, old, outside, answer)
 	return sent
 end
 
+-- The log level for the proxy check's results: always, where the log has it.
+local function loud(self)
+	return self._log.always or self._log.info
+end
+
+-- The proxy's variables as Director holds them now: level (number or nil),
+-- muted (boolean or nil).
+function Proxy:proxy_values()
+	local function read(id)
+		if type(self._proxy_var) ~= "function" then
+			return nil
+		end
+		local ok, v = pcall(self._proxy_var, id)
+		return ok and v or nil
+	end
+	local level = tonumber(read(tvproxy.VAR_VOLUME))
+	local mute = read(tvproxy.VAR_MUTE)
+	local muted = nil
+	if mute ~= nil then
+		muted = tostring(mute) == "1" or string.lower(tostring(mute)) == "true"
+	end
+	return level, muted
+end
+
+-- Once per driver start: SYNC_CHECK_MS after the first level or mute note,
+-- compare the proxy's variables with what it was told and tell it again
+-- where they differ (#23).
+schedule_sync = function(self)
+	if self._sync_state ~= nil or self._timer == nil or type(self._proxy_var) ~= "function" then
+		return
+	end
+	self._sync_state = "waiting"
+	self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
+		self._sync_state = "done"
+		self._sync_timer = nil
+		if self._stopped then
+			return
+		end
+		local level, muted = self:proxy_values()
+		local told = self._told
+		local out = self._output or tvproxy.DEFAULT_OUTPUT
+		if told.volume ~= nil and level ~= nil and level ~= told.volume then
+			loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again, one step off first",
+				tostring(level), tostring(told.volume))
+			-- The proxy drops a level equal to the one it last took (hardware,
+			-- 2026-12-06): a step off first makes the real level a change.
+			local off = told.volume > 0 and told.volume - 1 or 1
+			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
+			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
+		end
+		local again = false
+		if told.volume ~= nil and level ~= nil and level ~= told.volume then
+			again = true
+		end
+		if told.mute ~= nil and muted ~= nil and muted ~= told.mute then
+			loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again, the opposite first",
+				tostring(muted), tostring(told.mute))
+			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "False" or "True", OUTPUT = out })
+			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
+			again = true
+		end
+		if again then
+			self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
+				self._sync_timer = nil
+				local l2, m2 = self:proxy_values()
+				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s", tostring(l2),
+					tostring(m2))
+			end)
+		end
+	end)
+end
+
 local function volume_note(self, level, answer)
 	level = num.int(level, 0, 100)
 	if level == nil then
@@ -618,7 +702,9 @@ local function volume_note(self, level, answer)
 		return false
 	end
 	self._told.volume = level
-	return notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = level, OUTPUT = self._output or tvproxy.DEFAULT_OUTPUT })
+	local sent = notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = level, OUTPUT = self._output or tvproxy.DEFAULT_OUTPUT })
+	schedule_sync(self)
+	return sent
 end
 
 local function mute_note(self, muted, answer)
@@ -629,8 +715,10 @@ local function mute_note(self, muted, answer)
 		return false
 	end
 	self._told.mute = muted
-	return notify(self, "MUTE_CHANGED", { MUTE = muted and "True" or "False",
+	local sent = notify(self, "MUTE_CHANGED", { MUTE = muted and "True" or "False",
 		OUTPUT = self._output or tvproxy.DEFAULT_OUTPUT })
+	schedule_sync(self)
+	return sent
 end
 
 -- Right after an ON: the INPUT_CHANGED that waited, then the level and the
@@ -1355,6 +1443,11 @@ function Proxy:stop()
 		return
 	end
 	self._stopped = true
+	local t = self._sync_timer
+	self._sync_timer = nil
+	if t ~= nil then
+		pcall(function() t:Cancel() end)
+	end
 	call(self, "holds:destroy", self._holds, "destroy")
 end
 
@@ -1382,6 +1475,8 @@ function tvproxy.new(ctx)
 		_on_readback = ctx.on_readback,
 		_on_bindings = ctx.on_bindings,
 		_now = ctx.now_ms or default_now,
+		_timer = ctx.timer or { set_timer = function(ms, fn) return C4:SetTimer(ms, function() fn() end) end },
+		_proxy_var = ctx.proxy_var,
 		_log = ctx.log or require("common.log"),
 		_proto = ctx.proto or require("vz.proto"),
 		_keys = ctx.keys or require("vz.keys"),

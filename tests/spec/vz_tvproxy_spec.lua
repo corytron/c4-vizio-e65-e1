@@ -164,6 +164,7 @@ local function setup(opts)
 		end,
 		timer = s.clock.timer,
 		now_ms = s.clock.now_ms,
+		proxy_var = opts.proxy_var,
 		log = quiet,
 		proto = proto,
 		keys = keys,
@@ -1157,5 +1158,52 @@ describe("vz.tvproxy with the real vz.client", function()
 		assert.equal(1, puts, "the level in flight saw a newer one waiting, and the waiting one was replaced")
 		assert.same({ { binding = 5001, name = "VOLUME_LEVEL_CHANGED", params = { LEVEL = 32, OUTPUT = 4000 } } },
 			s.sent)
+	end)
+	describe("the proxy's own variables (#23)", function()
+		local function with_vars(vars)
+			return function(id) return vars[id] end
+		end
+
+		it("nudges the level and the mute when the proxy still holds 0 after the first notes", function()
+			local vars = { [1002] = "0", [1008] = "1" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("mute", false, nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({ "VOLUME_LEVEL_CHANGED", "VOLUME_LEVEL_CHANGED", "MUTE_CHANGED", "MUTE_CHANGED" }, names(s.sent))
+			assert.same({ LEVEL = 11, OUTPUT = 4000 }, s.sent[1].params) -- a step off: the proxy drops a repeat
+			assert.same({ LEVEL = 12, OUTPUT = 4000 }, s.sent[2].params)
+			assert.same({ MUTE = "True", OUTPUT = 4000 }, s.sent[3].params)
+			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[4].params)
+		end)
+
+		it("sends nothing more when the proxy agrees, and checks only once per start", function()
+			local vars = { [1002] = "12", [1008] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("mute", false, nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({}, s.sent)
+			vars[1002] = "0"
+			s.px:notify_from_poll("volume", 13, 12)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS * 2)
+			assert.same({}, s.sent)
+		end)
+
+		it("checks nothing without a way to read the proxy, and cancels the check when stopped", function()
+			local s = setup()
+			s.px:notify_from_poll("volume", 12, nil)
+			assert.equal(0, #s.clock.timers)
+			local vars = { [1002] = "0" }
+			local t = setup({ proxy_var = with_vars(vars) })
+			t.px:notify_from_poll("volume", 12, nil)
+			t.px:stop()
+			t.sent = {}
+			t.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({}, t.sent)
+		end)
 	end)
 end)

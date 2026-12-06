@@ -521,6 +521,19 @@ local function build_av()
 		log = log,
 	})
 	S.tvproxy = tvproxy_mod.new({
+		-- The proxy's own variables, read back once after the first level
+		-- and mute notes (#23) [API 36_variable/_5-GetDeviceVariable.md].
+		proxy_var = function(var_id)
+			local devs = C4:GetBoundConsumerDevices(C4:GetDeviceID(), 5001)
+			local proxy
+			for id in pairs(devs or {}) do
+				id = tonumber(id)
+				if id and (proxy == nil or id < proxy) then
+					proxy = id
+				end
+			end
+			return proxy and C4:GetDeviceVariable(proxy, var_id) or nil
+		end,
 		client = S.client,
 		poller = S.poller,
 		power = S.power,
