@@ -37,8 +37,8 @@ The owner was away while this was written ("don't ask me to do anything"). Each 
 ## 2. The frame (`driver.xml`, coordinator)
 
 - `<proxies>`: `tv`, binding 5001, `proxybindingid` 5001, name "VIZIO E65-E1". `<capabilities>` per R02 §5.1: `can_switch` (discrete input), `has_discrete_input_select` True, `has_audio` True, `has_discrete_volume_control` True, `has_volume_control` True, `has_discrete_mute_control` True, `has_toggle_mute_control` True, `has_channels` False, `has_tuner` False, `requires_channel_after_input` False, the icon set (`navigator_display_option`).
-- Connections (R02 §6.1): 5001 `TV`; video in 1000–1003 HDMI 1–4 (`HDMI`), 1004 Component (`COMPONENT`, `COMPOSITE`); audio in 3000–3003 HDMI 1–4 (`HDMI`), 3004 Component audio (`STEREO`); audio out 4000 Optical (`DIGITAL_OPTICAL`, first), 4001 HDMI ARC (`HDMI`), 4002 Analog (`STEREO`); 7000 room (`VIDEO_SELECTION`, `AUDIO_SELECTION`, `AUDIO_VOLUME`).
-- Input map (fixed, in `vz/inputs.lua`): 1000/3000 → `hdmi1`, 1001/3001 → `hdmi2`, 1002/3002 → `hdmi3`, 1003/3003 → `hdmi4`, 1004/3004 → `comp`. A TV that reports other CNAMEs (a 3-HDMI model) has the missing ones refused with a trace.
+- Connections (R02 §6.1): 5001 `TV`; video in 1000–1003 HDMI 1–4 (`HDMI`), 1004 Component (`COMPONENT`, `COMPOSITE`); audio in 3004 Component audio (`STEREO`) only: an HDMI input carries its sound with the picture, as in Snap One's sample TV driver, so there are no HDMI audio inputs (owner, 2026-12-06); audio out 4000 Optical (`DIGITAL_OPTICAL`, first), 4001 HDMI ARC (`HDMI`), 4002 Analog (`STEREO`); 7000 room (`VIDEO_SELECTION`, `AUDIO_SELECTION`, `AUDIO_VOLUME`).
+- Input map (fixed, in `vz/inputs.lua`): 1000 → `hdmi1`, 1001 → `hdmi2`, 1002 → `hdmi3`, 1003 → `hdmi4`, 1004/3004 → `comp`. A TV that reports other CNAMEs (a 3-HDMI model) has the missing ones refused with a trace.
 - Minimum OS 3.3.0; `<driver>` creator "corytron (community)"; manufacturer VIZIO; model "E65-E1"; control `lua_gen`; no `<replaces>`.
 
 ## 3. Properties (exact names; rows in this order)
@@ -119,7 +119,7 @@ Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.m
 | T3 | **Meets**, with departure D4: `ON` and `OFF` by the discrete keys (11,1) and (11,0) after a fresh power read, Wake-on-LAN when the TV is silent (v1 D7). | `vz/power.lua`, `vz/tvproxy.lua` | K4, V6 |
 | T4 | **Meets**, with departures D3 (silence as off in Eco mode) and D5 (`Power On Delay (s)`): `ON` and `OFF` go to the proxy from the TV's power state read back, never as an echo of the command. | `vz/power.lua`, `vz/tvproxy.lua` | V6 |
 | T5 | **Meets**: boot progress on Status ("Turning the TV on") and in the power phase; Powered On fires when the TV reports on. | `vz/power.lua`, `vz/rows.lua` | V6 |
-| T6 | **Meets**: a fixed table from 1000–1004 and 3000–3004 to `hdmi1`–`hdmi4` and `comp`, the video and audio ids of one port being one input; a CNAME the TV lacks is refused with a trace (§2). | `vz/inputs.lua`, `vz/tvproxy.lua` | — |
+| T6 | **Meets**: a fixed table from 1000–1004 and 3004 to `hdmi1`–`hdmi4` and `comp`, Component's video and audio ids being one input; a CNAME the TV lacks is refused with a trace (§2). | `vz/inputs.lua`, `vz/tvproxy.lua` | — |
 | T7 | **Meets**: `INPUT_CHANGED` with `INPUT` = the binding id once the read-back or the poll shows that input. | `vz/tvproxy.lua` | — |
 | T8 | **Meets**: an input or an `OFF` that arrives while the TV starts is held and applied as soon as the TV takes it, the last one winning, within the 20 s power-on window (§6). | `vz/power.lua` | — |
 | T9 | **Meets**: a command the TV cannot carry out changes nothing and claims nothing; it leaves a debug line and Last Action ("Not sent: …"). | `vz/tvproxy.lua` | — |
@@ -147,14 +147,14 @@ Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.m
 | T31 | **Designed, pending**: `has_up_down_volume_control`, `has_discrete_mute_control` and `has_toggle_mute_control` True; discrete mute uses the mute route where the TV has one, else the discrete keys, checked by read-back (§6). | `driver.xml`, `vz/tvproxy.lua` | X4, V9 |
 | T32 | **Designed, pending**: `throttled_vol_ms_rate` not declared (Control4's default); the queue keeps only the newest level (v1 D16). | `driver.xml`, `vz/queue.lua` | K8 |
 | T33 | **Meets**: channel, tuner, tone and loudness capabilities False; `requires_channel_after_input` False (no tuner). | `driver.xml` | — |
-| T34 | **Meets**: `video_consumer_count` 5, `audio_consumer_count` 5, `audio_provider_count` 3, `video_provider_count` 0, as declared. | `driver.xml` | — |
+| T34 | **Meets**: `video_consumer_count` 5, `audio_consumer_count` 1, `audio_provider_count` 3, `video_provider_count` 0, as declared. | `driver.xml` | — |
 | T35 | `has_toad_input_select` declared False, as in Snap One's examples; `has_feedback` not declared. | `driver.xml` | — |
 | T36 | **Designed, pending**: `<transports>` not declared in the first build (v1 D17); adding it later costs a controller reboot. | `driver.xml` | X2 |
 | T37 | **Meets**: the Navigator set, 70 to 1024 px, declared in the first build. | `driver.xml`, `www/icons/`, [`icons-design.md`](icons-design.md) | — |
 | T38 | **Meets**: 5001, type 2, class `TV`, not a consumer. | `driver.xml` | — |
-| T39 | **Meets**: 1000–1004, 3000–3004, 4000–4002, 5001 and 7000, each in its range. | `driver.xml` | — |
+| T39 | **Meets**: 1000–1004, 3004, 4000–4002, 5001 and 7000, each in its range. | `driver.xml` | — |
 | T40 | **Meets**: one video input per physical input (HDMI 1 to HDMI 4; Component with `COMPONENT` and `COMPOSITE`), consumers, named as on the back panel. | `driver.xml`, `vz/inputs.lua` | — |
-| T41 | **Designed, pending**: an audio input per input (`HDMI` for HDMI 1 to 4, `STEREO` for Component Audio). | `driver.xml` | X5 |
+| T41 | **Meets, as Snap One's sample TV driver does**: an audio input only where the sound travels apart from the picture (3004 `STEREO`, Component Audio); an HDMI input carries its sound, so HDMI 1 to 4 have no audio inputs (owner, 2026-12-06). | `driver.xml` | X5 |
 | T42 | **Meets**: Optical Out 4000 first, HDMI ARC Out 4001, Analog Audio Out 4002. | `driver.xml` | — |
 | T43 | **Gap**: 7000, type 7, with `VIDEO_SELECTION`, `AUDIO_SELECTION` and `AUDIO_VOLUME`, as the row asks; but `driver.xml` on 2026-12-06 declares it with `consumer` True and the name "Room Selection", where the row, R02 §6.1, Snap One's auto-binding example for TV drivers and the manual have a provider (`consumer` False) named "Room Selection - Output". To be put right before the first install, since a connection cannot be redefined afterwards (T82). | `driver.xml` | — |
 | T44 | Not applicable: no network connection is declared (departure D6); the mDNS query uses one dynamic UDP binding, 6008 (T97). | `vz/discovery.lua` | — |

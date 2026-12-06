@@ -64,7 +64,7 @@
 		<has_discrete_loudness_control>False</has_discrete_loudness_control>
 		<has_toggle_loudness_control>False</has_toggle_loudness_control>
 		<video_consumer_count>5</video_consumer_count>
-		<audio_consumer_count>5</audio_consumer_count>
+		<audio_consumer_count>1</audio_consumer_count>
 		<audio_provider_count>3</audio_provider_count>
 		<video_provider_count>0</video_provider_count>
 		<!-- docs/icons-design.md; UI button proxy 104_ui_button_proxy_capabilities. -->
@@ -819,66 +819,6 @@
 				</class>
 				<class>
 					<classname>COMPOSITE</classname>
-				</class>
-			</classes>
-		</connection>
-		<connection proxybindingid="5001">
-			<id>3000</id>
-			<facing>6</facing>
-			<connectionname>HDMI 1</connectionname>
-			<type>6</type>
-			<consumer>True</consumer>
-			<audiosource>False</audiosource>
-			<videosource>False</videosource>
-			<linelevel>True</linelevel>
-			<classes>
-				<class>
-					<classname>HDMI</classname>
-				</class>
-			</classes>
-		</connection>
-		<connection proxybindingid="5001">
-			<id>3001</id>
-			<facing>6</facing>
-			<connectionname>HDMI 2</connectionname>
-			<type>6</type>
-			<consumer>True</consumer>
-			<audiosource>False</audiosource>
-			<videosource>False</videosource>
-			<linelevel>True</linelevel>
-			<classes>
-				<class>
-					<classname>HDMI</classname>
-				</class>
-			</classes>
-		</connection>
-		<connection proxybindingid="5001">
-			<id>3002</id>
-			<facing>6</facing>
-			<connectionname>HDMI 3</connectionname>
-			<type>6</type>
-			<consumer>True</consumer>
-			<audiosource>False</audiosource>
-			<videosource>False</videosource>
-			<linelevel>True</linelevel>
-			<classes>
-				<class>
-					<classname>HDMI</classname>
-				</class>
-			</classes>
-		</connection>
-		<connection proxybindingid="5001">
-			<id>3003</id>
-			<facing>6</facing>
-			<connectionname>HDMI 4</connectionname>
-			<type>6</type>
-			<consumer>True</consumer>
-			<audiosource>False</audiosource>
-			<videosource>False</videosource>
-			<linelevel>True</linelevel>
-			<classes>
-				<class>
-					<classname>HDMI</classname>
 				</class>
 			</classes>
 		</connection>

@@ -18,15 +18,21 @@ end
 
 describe("vz.inputs", function()
 	describe("the map", function()
-		it("maps each video and audio binding of one port to the same cname", function()
+		it("maps each video binding to its cname, and an audio binding only for Component", function()
 			local want = { "hdmi1", "hdmi2", "hdmi3", "hdmi4", "comp" }
 			for i, cname in ipairs(want) do
 				assert.equal(cname, inputs.cname_of(999 + i))
-				assert.equal(cname, inputs.cname_of(2999 + i))
 				assert.equal(999 + i, inputs.video_of(cname))
-				assert.equal(2999 + i, inputs.audio_of(cname))
 				assert.is_true(inputs.is_mapped(cname))
 			end
+			for id = 3000, 3003 do
+				assert.is_nil(inputs.cname_of(id), id) -- HDMI carries its sound: no HDMI audio inputs
+			end
+			for _, cname in ipairs({ "hdmi1", "hdmi2", "hdmi3", "hdmi4" }) do
+				assert.is_nil(inputs.audio_of(cname), cname)
+			end
+			assert.equal("comp", inputs.cname_of(3004))
+			assert.equal(3004, inputs.audio_of("comp"))
 			assert.same(want, inputs.ORDER)
 		end)
 
@@ -62,16 +68,17 @@ describe("vz.inputs", function()
 			assert.equal("Unknown input", inputs.label(nil))
 		end)
 
-		it("lists the five inputs in order with both binding ids", function()
+		it("lists the five inputs in order with their binding ids", function()
 			local list = inputs.list()
 			assert.equal(5, #list)
-			assert.same({ cname = "hdmi2", label = "HDMI 2", video = 1001, audio = 3001 }, list[2])
+			assert.same({ cname = "hdmi2", label = "HDMI 2", video = 1001 }, list[2])
 			assert.same({ cname = "comp", label = "Component", video = 1004, audio = 3004 }, list[5])
 		end)
 
 		it("looks an input up by binding id, cname or label", function()
 			assert.equal("hdmi2", inputs.lookup(1001))
-			assert.equal("hdmi2", inputs.lookup("3001"))
+			assert.equal("comp", inputs.lookup("3004"))
+			assert.is_nil(inputs.lookup("3001"))
 			assert.equal("hdmi2", inputs.lookup("hdmi2"))
 			assert.equal("hdmi2", inputs.lookup("HDMI 2"))
 			assert.equal("hdmi2", inputs.lookup("hdmi 2"))
@@ -112,14 +119,14 @@ describe("vz.inputs", function()
 
 		it("allows any mapped input while the TV's list is unknown or empty", function()
 			assert.equal("hdmi4", inputs.check(1003, nil))
-			assert.equal("hdmi4", inputs.check(3003, {}))
+			assert.equal("hdmi4", inputs.check(1003, {}))
 		end)
 
 		it("refuses an input the TV's list lacks (a 3-HDMI model)", function()
 			local list = tv_list()
 			table.remove(list, 4)
 			assert.same({ nil, "absent", "hdmi4" }, { inputs.check(1003, list) })
-			assert.equal("hdmi3", inputs.check(3002, list))
+			assert.equal("hdmi3", inputs.check(1002, list))
 		end)
 
 		it("reads deviceinfo's list of cname strings as well", function()
