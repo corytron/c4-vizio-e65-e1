@@ -620,6 +620,11 @@ local function power_note(self, on, old, outside, answer)
 	return sent
 end
 
+-- The log level for the proxy check's results: always, where the log has it.
+local function loud(self)
+	return self._log.always or self._log.info
+end
+
 -- The proxy's variables as Director holds them now: level (number or nil),
 -- muted (boolean or nil).
 function Proxy:proxy_values()
@@ -657,7 +662,7 @@ schedule_sync = function(self)
 		local told = self._told
 		local out = self._output or tvproxy.DEFAULT_OUTPUT
 		if told.volume ~= nil and level ~= nil and level ~= told.volume then
-			self._log.always("vizio tvproxy: the proxy holds volume %s, told %s: telling it again", tostring(level),
+			loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again", tostring(level),
 				tostring(told.volume))
 			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
 		end
@@ -666,7 +671,7 @@ schedule_sync = function(self)
 			again = true
 		end
 		if told.mute ~= nil and muted ~= nil and muted ~= told.mute then
-			self._log.always("vizio tvproxy: the proxy holds mute %s, told %s: telling it again", tostring(muted),
+			loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again", tostring(muted),
 				tostring(told.mute))
 			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
 			again = true
@@ -675,7 +680,7 @@ schedule_sync = function(self)
 			self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
 				self._sync_timer = nil
 				local l2, m2 = self:proxy_values()
-				self._log.always("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s", tostring(l2),
+				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s", tostring(l2),
 					tostring(m2))
 			end)
 		end
