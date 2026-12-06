@@ -290,6 +290,15 @@ describe("vz.rows", function()
 			assert.are.equal(rows_mod.STATUS.not_paired, rows:get("Status"))
 		end)
 
+		it("says Connecting, not No TV found, while vz.address is starting (#17)", function()
+			local address = { current = function() return nil, "starting" end }
+			local client = { paired = function() return true end, auth_lost = function() return false end }
+			local poller = { state = function() return {} end }
+			local rows = setup({ address = address, client = client, poller = poller })
+			rows:update_status()
+			assert.are.equal(rows_mod.STATUS.connecting, rows:get("Status"))
+		end)
+
 		it("reads vz.address's reasons: no address, not verified, another device", function()
 			local why = "no address"
 			local address = { current = function() return nil, why end }

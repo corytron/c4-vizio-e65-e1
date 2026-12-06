@@ -1054,6 +1054,12 @@ end
 -- What the other modules ask ----------------------------------------------------------------
 
 function A:current()
+	-- Before start() has read TV Address and the store, nothing is known yet:
+	-- "starting", not "no address", so Status says Connecting rather than
+	-- "No TV found" for that instant (#17).
+	if not self.started then
+		return nil, "starting"
+	end
 	if not self.host_ok then
 		return nil, self.addr == "" and "no address" or "not an address"
 	end
