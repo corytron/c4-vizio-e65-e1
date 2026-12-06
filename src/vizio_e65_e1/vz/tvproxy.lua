@@ -140,10 +140,11 @@ tvproxy.DEFAULT_OUTPUT = 4000      -- the first audio output (D13; TVEV _0-HEADE
 -- The proxy's own variables for the level and the mute, as the house's
 -- OS 3.4.3 Director numbers them (read in Composer, 2026-12-06; the TV
 -- proxy documents no ids). After an in-place driver update Director re-adds
--- them at 0 and the first VOLUME_LEVEL_CHANGED was not reflected (#23), so
+-- them at 0 while the proxy keeps the level it last took, and it drops a
+-- note equal to that level, so the variable stays 0 (#23, hardware). So
 -- SYNC_CHECK_MS after the first level and mute notes the driver reads them
--- back [API 36_variable/_5-GetDeviceVariable.md] and sends the notes again
--- when they differ, once.
+-- back [API 36_variable/_5-GetDeviceVariable.md] and, where they differ,
+-- sends a step off and then the real value, once per start.
 tvproxy.VAR_VOLUME = 1002
 tvproxy.VAR_MUTE = 1008
 tvproxy.SYNC_CHECK_MS = 5000
@@ -671,8 +672,12 @@ schedule_sync = function(self)
 		local told = self._told
 		local out = self._output or tvproxy.DEFAULT_OUTPUT
 		if told.volume ~= nil and level ~= nil and level ~= told.volume then
-			loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again", tostring(level),
-				tostring(told.volume))
+			loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again, one step off first",
+				tostring(level), tostring(told.volume))
+			-- The proxy drops a level equal to the one it last took (hardware,
+			-- 2026-12-06): a step off first makes the real level a change.
+			local off = told.volume > 0 and told.volume - 1 or 1
+			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
 			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
 		end
 		local again = false
@@ -680,8 +685,9 @@ schedule_sync = function(self)
 			again = true
 		end
 		if told.mute ~= nil and muted ~= nil and muted ~= told.mute then
-			loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again", tostring(muted),
-				tostring(told.mute))
+			loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again, the opposite first",
+				tostring(muted), tostring(told.mute))
+			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "False" or "True", OUTPUT = out })
 			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
 			again = true
 		end

@@ -1180,16 +1180,18 @@ describe("vz.tvproxy with the real vz.client", function()
 			return function(id) return vars[id] end
 		end
 
-		it("tells the level and the mute again when the proxy still holds 0 after the first notes", function()
+		it("nudges the level and the mute when the proxy still holds 0 after the first notes", function()
 			local vars = { [1002] = "0", [1008] = "1" }
 			local s = setup({ proxy_var = with_vars(vars) })
 			s.px:notify_from_poll("volume", 12, nil)
 			s.px:notify_from_poll("mute", false, nil)
 			s.sent = {}
 			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
-			assert.same({ "VOLUME_LEVEL_CHANGED", "MUTE_CHANGED" }, names(s.sent))
-			assert.same({ LEVEL = 12, OUTPUT = 4000 }, s.sent[1].params)
-			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[2].params)
+			assert.same({ "VOLUME_LEVEL_CHANGED", "VOLUME_LEVEL_CHANGED", "MUTE_CHANGED", "MUTE_CHANGED" }, names(s.sent))
+			assert.same({ LEVEL = 11, OUTPUT = 4000 }, s.sent[1].params) -- a step off: the proxy drops a repeat
+			assert.same({ LEVEL = 12, OUTPUT = 4000 }, s.sent[2].params)
+			assert.same({ MUTE = "True", OUTPUT = 4000 }, s.sent[3].params)
+			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[4].params)
 		end)
 
 		it("sends nothing more when the proxy agrees, and checks only once per start", function()
