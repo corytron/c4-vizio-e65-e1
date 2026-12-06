@@ -14,18 +14,17 @@ upgrade); every line is a check with its expected result. Results go into
 the build's issue (hardware findings as comments), and
 [`status.md`](status.md) sums them up.
 
-**A skeleton until the v1 contract.** Section 0, "Naming", "How a release is
-cut", "Deploy to the house" and "Prerelease" are complete: they are the
-tooling the scaffold ships. Sections 1 to 5 name what must be checked on the
-hardware (the TV reached and paired, its power, input, volume and mute
-through Control4, changes made with the TV's own remote, the TV offline or
-at a new address, a firmware update) and leave the property names, actions,
-event names and exact texts to the v1 contract, which fills them in here and
-in [`composer-checklist.md`](composer-checklist.md). Until then the driver
-is a skeleton ([`scaffold-design.md`](scaffold-design.md), section 4) and no
-build of it runs on the house; a dev build reaches the house only when the
-coordinator runs probes through the dev loop, in a scratch room, never as
-the house's device.
+**Filled in for v1 on 2026-12-05 (#2).** Section 0, "Naming", "How a
+release is cut", "Deploy to the house" and "Prerelease" came complete with
+the scaffold: they are its tooling. Sections 1 to 5 were written then as an
+outline, and now carry the v1 contract's names and texts (the properties,
+actions, events and Status texts of [`v1-design.md`](v1-design.md)
+sections 3 to 5, as [`driver-xml-surface.md`](driver-xml-surface.md) and
+`vz/rows.lua` spell them); each line names the steps of
+[`composer-checklist.md`](composer-checklist.md) that check the same thing
+in detail. No pass has run yet: no build of v1 runs on the house, and a dev
+build reaches the house only when the coordinator runs probes through the
+dev loop, in a scratch room, never as the house's device.
 
 Three rules hold for every pass on the house (`CLAUDE.md`): nothing that
 needs more than about a minute of waiting blocks a build (questions only
@@ -38,11 +37,13 @@ the room back as it found them.
 
 ## 0. On this VM
 
-- `tools/check.sh --strict --only lua-lint lua-test lua-limits shell
+- `tools/check.sh --strict --only lua-lint lua-test lua-limits e2e shell
   python-lint python-test xml workflows secrets house changelog links
   doc-tabs` passes (every check but `powershell`, which needs `pwsh`; CI
-  runs that one): `luacheck src tests tools` clean, `busted tests` green, no
-  Lua function over 180 locals or 50 upvalues, the shell and Python tooling
+  runs that one, and CI leaves out `e2e`, which needs listening sockets):
+  `luacheck src tests tools` clean, `busted tests` green, no Lua function
+  over 180 locals or 50 upvalues, the driver's Lua against the fake TV
+  (`tools/e2e_tv.sh`) passing, the shell and Python tooling
   clean, every `driver.xml` well-formed, the workflows clean under
   actionlint and zizmor, gitleaks clean over the tree and the history of
   every local ref (branches, tags, stashes, remote-tracking refs: on the VM
@@ -57,8 +58,9 @@ the room back as it found them.
   module, and no release `driver.xml` a `DEV-ONLY` block (`tools/build.sh`
   refuses to package a release stage that still has one). Each dev package
   has the dev loop, carries the dev key as `common/devkey.lua` and is
-  written 0600. The v1 contract adds the number of actions each build shows
-  (`unzip -p build/vizio_smartcast.c4z driver.xml | grep -c '<action>'`).
+  written 0600. Both builds show the 12 actions of v1 (`unzip -p
+  build/vizio_smartcast.c4z driver.xml | grep -c '<action>'` is 12); a dev
+  build adds only the `Dev Server` property.
   `build/manifest.json` names the build, the commit, `"dev": false` or
   `true`, and each package's checksum and size. Afterwards run
   `tools/build.sh` once more, so that no dev package stays in `build/`.
@@ -85,15 +87,15 @@ the room back as it found them.
   stay in `local/`.
 - **The frame, before the first install of a version.** What the first
   device on a controller freezes can never be changed afterwards: the proxy
-  (the skeleton has none; the v1 contract adds the `tv` proxy), the
-  connections, the capabilities, event ids and names, the order of the
-  variables, conditional and command names (Control4's rules for updating
-  released drivers, in the DriverWorks Fundamentals'
-  `14_updating_released_drivers/`, which `c4-av-guidelines.md` carries as
-  rows). Before the first install of v1 (its first beta included), and of
-  any later version that adds to the frame, every row the v1 contract marks
-  pending is settled by its check or left out where adding it later is
-  allowed, in one pull request, and a spec compares the frame with
+  (v1's `tv` proxy on binding 5001), the connections, the capabilities,
+  event ids and names, the order of the variables, conditional and command
+  names (Control4's rules for updating released drivers, in the DriverWorks
+  Fundamentals' `14_updating_released_drivers/`, which
+  [`c4-av-guidelines.md`](c4-av-guidelines.md) carries as rows). Before the
+  first install of v1 (its first beta included), and of any later version
+  that adds to the frame, every row the v1 contract marks pending is
+  settled by its check or left out where adding it later is allowed, in one
+  pull request, and a spec compares the frame with
   `driver.xml`, failing on a change or a removal. A build that changes
   `<capabilities>` is deployed with `tools/deploy.py start --note` naming
   the reboot, and the changelog says so for dealers.
@@ -112,32 +114,60 @@ below). The device's `Driver Version` reads `<N>-dev`. `tools/devserver.py`
 running (port 8084), the device's `Dev Server` set to the `host:port` it
 prints, and `tools/devctl.py status` showing the driver polling
 ([`dev-loop.md`](dev-loop.md)). Then, through `tools/devctl.py run`, with
-the shipped log as the evidence (the v1 contract names the lines, and the
-dev-loop regression pass, `tools/regress.sh`, written with v1, scripts what
-it can):
+the shipped log as the evidence (`Debug Mode` On; the `vizio power:`,
+`vizio tvproxy:` and `vizio poller:` lines say what was sent and read). A
+dev-loop regression script, `tools/regress.sh`, is not written yet; on the
+VM, `tools/e2e_tv.sh` runs the same flows against the fake TV.
 
-1. **Startup.** The driver reaches the TV over its local HTTPS API with the
-   stored auth token, and treats the TV's self-signed certificate the way
-   the v1 contract decides; the state at connect is read, and that first
-   reading switches nothing. With `Debug Mode` On the log shows each step
-   with its time.
-2. **Pairing** (the owner's eyes on the TV): the pairing the driver starts
-   shows a PIN on the TV; entered as the v1 contract says, it yields an auth
-   token that the driver keeps and never shows or logs; a wrong PIN, or a
-   pairing cancelled on the TV, is reported plainly.
-3. **Power from Control4:** on and off through the driver, the way the v1
-   contract binds them; the TV follows once, nothing is sent twice, and the
+1. **Startup.** The driver reaches the TV over its local HTTPS API (port
+   7345) with TLS verification off for the TV (departure D1 of
+   [`c4-av-guidelines.md`](c4-av-guidelines.md); EC4 K1), and sends
+   nothing keyed until the identity read at `TV Address` answers with the
+   paired serial number and DIID (v1 D4). `TV` reads the model, firmware
+   and interface version (for example `E65-E1, firmware 11.0, API 2.3`),
+   `TV Identity` the model and the serial number's last four characters;
+   `Power State`, `Current Input`, `Current App`, `Volume` and `Power Mode`
+   are filled from the first reads, and those reads switch nothing.
+2. **Pairing** (the owner's eyes on the TV; composer-checklist steps 10 to
+   14): `Pair TV` shows a four-digit PIN on the TV; `Pairing` reads `PIN on
+   screen, run Enter PIN` and `Status` `PIN on the TV: run Enter PIN`.
+   `Enter PIN` with the four digits: `Pairing` `Paired`, `Status` `Paired,
+   on`. A wrong PIN is said in `Last Action`, and `Enter PIN` can be run
+   again while the PIN shows; `Cancel Pairing` takes the PIN off the screen.
+   The token appears in no property, no log line and no shipped bundle.
+3. **Power from Control4** (steps 22 to 25): an `ON` gives `Status`
+   `Turning the TV on`, then `Paired, on`, `Power State` `On` and the event
+   Powered On once; an `OFF` gives `Turning the TV off`, then `Paired, in
+   standby`, `Power State` `Standby` and Powered Off once. The log shows
+   one power key per command, each after a fresh power read, never the
+   toggle, and the proxy told `ON` or `OFF` only after the TV's read; the
    driver's state agrees with the screen.
-4. **Input:** the input the room picks is the one the TV shows.
-5. **Volume and mute** go where the v1 contract sends them (the TV or the
-   room's receiver), one step per press.
-6. **Changes made with the TV's own remote** (power, input, volume) reach
-   the driver's state within the time the v1 contract states, and act on no
-   room unless the contract says so.
-7. **The connection.** The TV restarted, its network cable pulled and put
-   back, a new address: the driver says so and reaches the TV again the way
-   the v1 contract decides; it asks the TV only at the cadences the
-   contract states, each with its reason, and nothing more.
+4. **Input** (step 29): a source pick sends `SET_INPUT` for 1000 to 1004;
+   the TV shows that input, `Current Input` names it with the bound source
+   (for example `HDMI 2 (Apple TV)`), and `INPUT_CHANGED` goes to the proxy
+   once, after the read-back. After a power-on the input is set
+   `Input Switch Delay (s)` (2 s by default) after the TV reports on.
+5. **Volume and mute** (steps 30 to 32), where the TV is the room's audio
+   end point: one step per press, a slider ending at its last level, mute
+   on and off discrete; `Volume` reads the TV's level and mute (for example
+   `35, muted`), and `VOLUME_LEVEL_CHANGED` and `MUTE_CHANGED` come only
+   from the read-back. Behind a receiver, the TV receives no volume.
+6. **Changes made with the TV's own remote** (steps 37 to 41): power,
+   input, volume and mute reach the rows within about 10 s while the TV is
+   on (30 s from standby, the poll's cadences, v1 D6); the events Turned On
+   Outside Control4, Turned Off Outside Control4, Input Changed Outside
+   Control4, Volume Changed, Mute Changed and App Changed fire; no room
+   turns on or off and no input is switched back.
+7. **The connection** (steps 42 to 47). The network cable out while the TV
+   is on: `Power State` `Unknown` after two failed reads, the event Went
+   Offline, `Status` `No answer: Eco mode? See Documentation`; back in:
+   Came Online, the state read again, nothing replayed to the TV. A new
+   address is followed only where the same serial number and DIID answer:
+   `Found By` `followed from <old address>`, the event Address Changed, at
+   most 3 follows an hour and 6 a day. The TV is read every 10 s while on,
+   30 s in standby, 60 s while silent and every second for 15 s after a
+   command, and nothing more; the subnet search runs only on `Find TV`, at
+   most once an hour.
 8. **No error line** in the log through the whole session, and no auth
    token or identifier in any shipped line (the dev loop's redactor,
    [`dev-loop.md`](dev-loop.md#development-commands)).
@@ -151,62 +181,93 @@ Install the release files from the GitHub release through `tools/deploy.py
 start` and the brief it writes ("Deploy to the house" below); no "Restart
 Director?" unless a capability changed (then the owner reboots the
 controller from System Manager). The first install of the driver is not an
-update: it adds the driver's device for the TV and pairs it once with the
-PIN the TV shows (the owner's eyes); the v1 contract says the order, and
-what becomes of whatever the room used for the TV before. Read:
+update: it adds the driver's device to the TV's room and pairs it once with
+the PIN the TV shows (the owner's eyes), in the order of the Documentation
+tab's section 4 (composer-checklist steps 6 to 10): the device added, the TV
+found by itself (`TV Address` filled, `Found By` `mDNS`), `Pair TV` and
+`Enter PIN` with the TV on, `Power Mode` checked for `Quick Start`, the
+connections drawn, `Test Connection`. The v1 contract does not settle what
+becomes of a device the room already uses for the TV (an IR driver, say):
+the owner decides that before the first install. Read:
 
 1. `Driver Version` on every device of this driver = the build (a value
    ending in `-dev` is a development build, not the release); `Debug Mode`
    reads Off (a dev-loop session often leaves it On, and Director keeps the
    value through the release install).
-2. The Properties page: no development-only rows (those between the
-   `DEV-ONLY` markers of `driver.xml`, `Dev Server` among them); the rows
-   and texts the v1 contract lists; after an update, the pairing still
-   holds (no new PIN asked) and the settings are unchanged.
-3. The Actions tab: the release's actions only, as many as section 0
-   counts.
-4. The Documentation tab opens, shows the manual and ends with the
-   changelog.
+2. The Properties page (step 16): no development-only rows (`Dev Server`,
+   between the `DEV-ONLY` markers of `driver.xml`); the rows of v1 section
+   3 in their order: `Driver Version`, `Status`, `Last Action`, `Power
+   State`, `Power Mode`, `Current Input`, `Current App`, `Volume`, `TV`,
+   `Pairing`, `TV Address`, `Found By`, `Find And Follow Address`, `TV
+   Identity`, `MAC Addresses`, `Inputs`, `Input Switch Delay (s)`, `Power On
+   Delay (s)`, `Debug Mode`. After an update, `Pairing` still reads
+   `Paired` (no new PIN asked), and `TV Address`, `Find And Follow
+   Address`, `Input Switch Delay (s)` and `Power On Delay (s)` are
+   unchanged.
+3. The Actions tab (step 17): the 12 actions section 0 counts, in this
+   order: Find TV, Pair TV, Enter PIN, Cancel Pairing, Forget Pairing, Use
+   This Address, Use Quick Start Mode, Use Last Input At Power On, Restart
+   TV, Refresh, Test Connection, Diagnostics.
+4. The Documentation tab (step 19) opens, shows the manual and ends with
+   the changelog.
 5. The Lua tab of the device during the install: no `[ERROR]` line.
 6. Connections and programming: every binding and every programming line
-   that names the device are still there after the update in place.
-7. The update itself switched nothing: the TV neither turned on nor off, no
-   input or volume changed, no room turned on or off (a start or an update
-   takes a first reading and never acts on it).
+   that names the device are still there after the update in place; the
+   Programming view lists the 14 events, 8 variables, 5 conditionals and
+   14 commands of v1 section 5 (step 18).
+7. The update itself switched nothing (step 26): the TV neither turned on
+   nor off, no input or volume changed, no room turned on or off. The one
+   exception is a power-on the update cut short, which the driver finishes
+   (departure D4).
 
 ## 3. The owner, at the TV, on a Navigator and a Control4 remote
 
 With the room free, one step at a time:
 
 1. Pick the room's TV source on a Navigator while the TV is off: the TV
-   comes on, on the input the room uses, within the time the v1 contract
-   states; the screen and the Navigator agree.
-2. Room Off from a Navigator: the TV turns off, and the Navigator says so.
+   comes on, on the input the room uses, within the 20 s power-on window
+   (v1 D7; otherwise `Status` `TV did not turn on: see Last Action` and
+   the event Power-On Failed, with no `ON` told to Control4); the screen
+   and the Navigator agree.
+2. Room Off from a Navigator: the TV turns off, `Power State` reads
+   `Standby`, and the Navigator says so.
 3. Steps 1 and 2 once more: the main feature works a second time, not only
    once.
 4. Another source of the room that goes through the TV: the TV changes
    input, and only that.
 5. Volume up and down and mute from the Control4 remote and a Navigator:
-   one step each, where the v1 contract sends volume.
-6. The TV's own remote, power and input: the Navigator and the device's
-   rows follow, and nothing else in the room turns on or off unless the v1
-   contract says so.
+   one step each where the TV is the room's audio end point, the slider
+   showing the TV's level; behind a receiver, the receiver's.
+6. The TV's own remote, power and input: within about 10 s (30 s from
+   standby) the Navigator and the device's rows follow, and the "Outside
+   Control4" events fire; nothing else in the room turns on or off, since
+   the driver never acts on the room.
 
 ## 4. After a TV firmware update
 
-The TV may update its firmware by itself, and an update can change what the
-driver relies on: the API's port (assumed until the research confirms it:
-7345 on newer firmware, 9000 on older), its paths and answers, the
+The TV may update its firmware by itself while it is off, and an update can
+change what the driver relies on: the API's port (7345 on current firmware,
+9000 on sets older than the March 2018 update), its paths and answers, the
 certificate it presents, the pairing. That any of them changes is assumed
-until seen; the v1 research lists the cases. Once per new firmware version,
-before a build is called good on it:
+until seen; [`research/01-smartcast-api.md`](research/01-smartcast-api.md)
+section 10 lists the differences across firmware eras. Once per new
+firmware version, before a build is called good on it (composer-checklist
+step 50):
 
-1. Before anyone touches the TV, the device's rows: the driver reaches the
-   TV by itself after the update's restart, and if the port moved, the
-   certificate changed or the auth token is refused, says so plainly rather
-   than reporting the TV off or offline (the v1 contract writes the texts).
-2. The TV's own settings that the v1 contract names, read by the owner one
-   screen at a time.
+1. Before anyone touches the TV, the device's rows: the `TV` row shows the
+   new firmware at the next read, and the driver measures again what the TV
+   offers (its port, its input names, its volume interface) and re-applies
+   nothing. If the token is refused, `Pairing` reads `Pairing lost` and
+   `Status` `Pairing lost: run Pair TV` (the event Pairing Lost), after the
+   TV's identity was read again; if another device answers at the address,
+   `Status` reads `Not the paired TV there: run Find TV`; if nothing
+   answers, `No answer: Eco mode? See Documentation`. None of these is
+   reported as the TV being off.
+2. The TV's own settings that v1 and its manual name, read by the owner one
+   screen at a time: Power Mode (Quick Start; the `Power Mode` row agrees),
+   the input at power-on where the set has it (v1 D9), CEC (Disable, or
+   ARC Only where the room uses ARC; v1 D13), Auto Power Off, and TV
+   Speakers.
 3. Sections 1 and 3 on the new firmware, a power-on from off first.
 4. The firmware version and the result go into the build's issue and
    [`status.md`](status.md).
@@ -215,12 +276,14 @@ before a build is called good on it:
 
 Once per new controller OS version, before a build is called good on it:
 
-1. `Driver Version` shows the build, not a "needs controller OS" text.
+1. `Driver Version` shows the build (v1 shows no "needs controller OS"
+   text: it declares `<minimum_os_version>` 3.3.0 and does not check the
+   OS at run time).
 2. The controller-side probes again, through the dev loop in a scratch room
-   (a throwaway dev device, deleted afterwards): the ones the v1 contract
-   names, how `C4:url` reaches the TV's local HTTPS API and treats its
-   self-signed certificate on the new OS among them. A probe whose result
-   changed is noted with what changed.
+   (a throwaway dev device, deleted afterwards): `C4:url` reaching the TV's
+   local HTTPS API with verification off (EC4 K1), the TV answering the
+   controller's mDNS query (K2), and Wake-on-LAN's broadcast reaching the
+   TV in standby. A probe whose result changed is noted with what changed.
 3. Sections 1 to 3 on the new OS.
 4. The OS version and the result go into the build's issue and
    [`status.md`](status.md).

@@ -20,18 +20,19 @@ read_globals = {
 files["src/vizio_smartcast/driver.lua"] = {
 	-- DriverWorks entry points are globals the controller calls by name
 	-- (common/dispatch.lua sets ExecuteCommand, ReceivedFromProxy and
-	-- OnPropertyChanged; the driver defines the rest it needs). The skeleton
-	-- defines the three lifecycle ones; the others are the network, binding
-	-- and variable entry points a TV driver is expected to define (the TV's
-	-- network binding, the proxy's bindings, the room's watched variables),
-	-- listed now so the first driver PR does not have to touch this file.
-	-- Its CUSTOM_SELECT list functions join this list when driver.xml names
-	-- them.
+	-- OnPropertyChanged; the driver defines the rest it needs). The v1 driver
+	-- defines the three lifecycle ones, TestCondition and GetCommandParamList
+	-- (its conditionals and the DYNAMIC_LIST parameters of its commands: FUND
+	-- 10_conditionals/_4-USINGTHETESTCONDITIONFUNCTION.md, 9_commands/_1-COMMANDS.md),
+	-- and ReceivedFromNetwork and OnConnectionStatusChanged (the mDNS binding
+	-- of vz.discovery); the others are the binding and variable entry points a
+	-- TV driver may come to define, listed so a later PR does not have to
+	-- touch this file.
 	globals = {
 		"OnDriverInit", "OnDriverLateInit", "OnDriverDestroyed", "OnDriverRemovedFromProject",
 		"ExecuteCommand", "OnPropertyChanged", "ReceivedFromProxy", "OnBindingChanged", "OnBindingValidate",
-		"OnSystemEvent", "TestCondition", "ReceivedFromNetwork", "OnNetworkBindingChanged", "OnWatchedVariableChanged",
-		"OnConnectionStatusChanged", "OnServerDataIn",
+		"OnSystemEvent", "TestCondition", "GetCommandParamList", "ReceivedFromNetwork", "OnNetworkBindingChanged",
+		"OnWatchedVariableChanged", "OnConnectionStatusChanged", "OnServerDataIn",
 	},
 }
 

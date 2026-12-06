@@ -41,6 +41,19 @@ Ports in use by the sibling projects, never to be reused: 8080, 8081, 8082, 8083
 | Control4 device ids | this driver 9020, its `tv` proxy 9021, room 9100 |
 | Room names, cast name | "Room A", "Room B"; "Room A TV" |
 
+The specs, the fake TV and the v1 contracts (#2) use these as well:
+
+| What | Placeholder |
+| --- | --- |
+| Another TV (a second set, a replaced set, a different TV answering at the address) | serial number `VIZTEST0000000B`, DIID `00000000-0000-4000-8000-0000000000B2` |
+| The TV's Wi-Fi MAC address (`00:00:5E:00:53:B1` is its wired one) | `00:00:5E:00:53:B2` |
+| A TV that moved (the address it is followed from or to) | `10.0.2.161`; in `tests/` only, further hosts of 10.0.2.x such as `.162`, `.163` and `.170` |
+| The fake TV's mDNS answer (its A record) in the end-to-end runs, which `tests/helpers/real_net.lua` routes to the fake on 127.0.0.1 | `10.0.2.160` |
+| A second device of this driver (for the second TV) | device id 9030 |
+| More tokens from the fake TV (`--placeholder-tokens`) | `Zx-TEST-TOKEN-NOT-REAL-2`, `-3` and on |
+
+The `.gitleaks.toml` allowlists admit every sibling of these forms (`VIZTEST` and eight hex digits, `00000000-0000-4000-8000-0000000000xx`, the `00:00:5E:00:53:xx` range, a token with a suffix); for addresses, only `10.0.2.160`, `10.0.2.161` and `10.0.2.10` pass outside `tests/`, where any host of 10.0.2.x to 10.0.9.x passes. A document that needs a third TV address names it as a host of 10.0.2.x, never as a full dotted address.
+
 The house's LAN is not one of the documentation ranges, so the private-data rules of the Apple TV project's `.gitleaks.toml`, `tools/deploy.py` and `tools/gh-discussion.py` are kept with these placeholders in their allowlists; that project's own identity and pairing-key rules are replaced by one:
 
 - `vizio-identity`: a UUID in a DIID or IFA context, a `SERIAL_NUMBER` value, or an `AUTH_TOKEN` value, that is not one of the placeholders above.
@@ -53,7 +66,7 @@ No real value is ever written into a rule. `local/` holds the owner's private no
 
 ## 3. Checks and CI
 
-`tools/check.sh [--strict] [--only <name>...]` runs the Apple TV scaffold's checks in its order, **without `e2e`** until the project has an end-to-end harness: `lua-lint lua-test lua-limits shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs`. The four required CI jobs keep their names exactly (`.github/workflows/ci.yml`: `lua`, `tooling`, `powershell`, `secrets`). The tooling uses every core (`tools/parallel.py`, `JOBS=N`, `JOBS=1` serial), as in the sources.
+`tools/check.sh [--strict] [--only <name>...]` runs the Apple TV scaffold's checks in its order, **without `e2e`** at the port (v1 added it, `tools/e2e_tv.sh`, run on the VM only): `lua-lint lua-test lua-limits shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs`. The four required CI jobs keep their names exactly (`.github/workflows/ci.yml`: `lua`, `tooling`, `powershell`, `secrets`). The tooling uses every core (`tools/parallel.py`, `JOBS=N`, `JOBS=1` serial), as in the sources.
 
 The Apple TV project added a lua-openssl lane after its scaffold (its crypto specs need lua-openssl 0.8.5 under busted). This driver speaks HTTPS through the controller's own `C4:url` and needs no Lua crypto library, so that lane is **not** ported: `tools/check.sh`, `tools/parallel.py`, `tools/setup-checks.sh`, `.github/workflows/ci.yml` and `release.yml` come from the Apple TV scaffold (`9aaa899`), where those files were the plain port, and `tools/tests/test_setup_checks.py` (which tests only that lane) is left out. If a later contract needs lua-openssl, it ports the lane back from the Apple TV project.
 

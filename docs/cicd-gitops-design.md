@@ -95,11 +95,10 @@ gitleaks reads the tree. `JOBS` caps how many checks run at once and how
 many processes each parallel tool starts (default `nproc`); `JOBS=1` runs
 everything serially, for debugging.
 
-There is no `e2e` check yet: the Hue project's end-to-end check drives its
-driver's Lua against a fake device over real connections, and this project
-gets one when it has an end-to-end harness (a fake TV on the VM that
-answers the TV's local HTTPS API, if the v1 work builds one;
-[`scaffold-design.md`](scaffold-design.md), section 3).
+The `e2e` check (`tools/e2e_tv.sh`) drives the driver's Lua in the fake
+runtime against the fake TV (`tools/fakevizio.py`) over real loopback
+connections. It needs listening sockets, so it runs on the VM and CI's
+`--only` lists leave it out.
 
 `tools/setup-checks.sh` installs what the VM lacks into `~/.local/bin`
 without `sudo`: `ruff`, `zizmor` and `shellcheck-py` from

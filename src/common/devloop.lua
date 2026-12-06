@@ -524,6 +524,12 @@ local function wrap_update_property()
 	end
 end
 
+-- A property the driver just wrote, for drivers whose C4 is userdata (the
+-- wrap above cannot hook it there): the next report shows this value.
+function devloop.note_property(name, value)
+	S.shadow[tostring(name)] = value
+end
+
 -- A copy of Properties with the shadowed values on top: Properties may lag
 -- behind what the driver set through C4:UpdateProperty.
 local function snapshot()

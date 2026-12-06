@@ -1,11 +1,15 @@
--- The VIZIO SmartCast TV driver as the scaffold leaves it (#1,
--- docs/scaffold-design.md section 4): its driver.xml, its two rows, the build
--- kind (the Hue project's I-4 to I-6) and the dev loop's hook, which has the
--- Modern Forms fan driver's shape. The checks every driver passes are in
--- drivers_spec.lua. Ported from corytron/c4-appletv-companion@9aaa899
+-- The VIZIO SmartCast TV driver's frame (#2, docs/v1-design.md sections 2
+-- to 5): its driver.xml, the rows the scaffold gave it (Driver Version, Debug
+-- Mode, the development-only Dev Server), the build kind (the Hue project's
+-- I-4 to I-6) and the dev loop's hook, which has the Modern Forms fan
+-- driver's shape. The wiring of the vz.* modules is driver_wiring_spec.lua's;
+-- the checks every driver passes are in drivers_spec.lua. Ported from
+-- corytron/c4-appletv-companion@9aaa899
 -- tests/spec/appletv_companion_driver_spec.lua (that project's scaffold spec,
 -- itself from corytron/c4-modernforms-driver, tests/spec/fan_driver_spec.lua
--- at 8c47453), with this driver's names and the dev server's port.
+-- at 8c47453), with this driver's names and the dev server's port; the
+-- scaffold's checks that the v1 driver replaced (a combo driver, no proxy,
+-- no connections, nothing but its own timer) became the v1 frame's.
 
 local fake = require("helpers.fake_c4")
 local log = require("common.log")
@@ -39,10 +43,22 @@ local function field(body, tag)
 	return body and body:match("<" .. tag .. ">(.-)</" .. tag .. ">")
 end
 
-local function delays(c4)
+-- How many times the driver asked Director for its version.
+local function lookups(c4)
+	return #c4.calls_to("GetDriverConfigInfo")
+end
+
+-- v1-design.md section 3, in its order, then the development-only row.
+local PROPERTY_ORDER = { "Driver Version", "Status", "Last Action", "Power State", "Power Mode", "Current Input",
+	"Current App", "Volume", "TV", "Pairing", "TV Address", "Found By", "Find And Follow Address", "TV Identity",
+	"MAC Addresses", "Inputs", "Input Switch Delay (s)", "Power On Delay (s)", "Debug Mode", "Dev Server" }
+
+-- The values of `tag` in each `<outer>` block of `xml`, in order.
+local function each_field(xml, outer, tag)
 	local out = {}
-	for _, timer in ipairs(c4.active_timers()) do out[#out + 1] = timer.delay end
-	table.sort(out)
+	for body in xml:gmatch("<" .. outer .. ">(.-)</" .. outer .. ">") do
+		out[#out + 1] = field(body, tag)
+	end
 	return out
 end
 
@@ -105,53 +121,118 @@ describe("VIZIO SmartCast TV driver", function()
 		local xml = read("src/" .. DRIVER .. "/driver.xml")
 		local bare = xml:gsub("<!%-%-.-%-%->", "")
 
-		it("is the scaffold: a combo driver with 3.3.0 as a stand-in minimum OS", function()
+		it("is a protocol driver for the tv proxy on 5001, for ever, with 3.3.0 as its minimum OS", function()
 			assert.equal(NAME, field(bare, "name"))
 			assert.equal("VIZIO", field(bare, "manufacturer"))
 			assert.equal("SmartCast TV", field(bare, "model"))
 			assert.equal("corytron (community)", field(bare, "creator"))
 			assert.equal("ip", field(bare, "controlmethod"))
-			assert.equal("true", field(bare, "combo"))
-			assert.truthy(bare:find('<proxy name="' .. NAME .. '">vizio_smartcast</proxy>', 1, true))
+			assert.is_nil(field(bare, "combo"), "no longer the scaffold's combo driver")
+			local proxies = {}
+			for attrs, name in bare:gmatch("<proxy%s([^>]*)>(.-)</proxy>") do
+				proxies[#proxies + 1] = { attrs = attrs, name = name }
+			end
+			assert.equal(1, #proxies)
+			assert.equal("tv", proxies[1].name)
+			assert.truthy(proxies[1].attrs:find('proxybindingid="5001"', 1, true))
+			assert.truthy(proxies[1].attrs:find('primary="True"', 1, true))
 			assert.equal("3.3.0", field(bare, "minimum_os_version"))
-			assert.truthy(xml:find("stand-in", 1, true), "the comment says the v1 contract decides it")
-		end)
-
-		it("leaves the Control4 proxy (the tv proxy) to the v1 contract, and says why", function()
-			for _, proxy in ipairs({ ">media_player<", ">avswitch<", ">tv<", "proxybindingid" }) do
-				assert.is_nil(bare:find(proxy, 1, true), proxy)
-			end
 			assert.truthy(xml:find("can never change its proxy", 1, true), "the comment gives the reason")
+			assert.is_nil(bare:find("<replaces", 1, true))
+			local categories = bare:match("<composer_categories>(.-)</composer_categories>")
+			assert.truthy(categories, "a composer_categories element (XML 15_common_xml/_100-composercatagories.md)")
+			assert.same({ "Audio/Video" }, (function()
+				local out = {}
+				for c in categories:gmatch("<category>(.-)</category>") do out[#out + 1] = c end
+				return out
+			end)())
 		end)
 
-		it("has no connections, capabilities, events, actions, commands, conditionals or icons yet", function()
-			for _, tag in ipairs({ "connections", "capabilities", "events", "actions", "commands", "conditionals",
-				"small", "large" }) do
-				assert.is_nil(bare:find("<" .. tag, 1, true), tag)
+		it("declares the connections of section 2: the proxy, ten inputs, three outputs, the room", function()
+			local ids, by_id = {}, {}
+			for body in bare:match("<connections>(.-)</connections>"):gmatch("<connection[%s>].-</connection>") do
+				local id = tonumber(field(body, "id"))
+				ids[#ids + 1] = id
+				by_id[id] = body
 			end
+			local function shape(id)
+				local b = by_id[id]
+				local classes = {}
+				for c in b:gmatch("<classname>(.-)</classname>") do classes[#classes + 1] = c end
+				return { name = field(b, "connectionname"), type = field(b, "type"), consumer = field(b, "consumer"),
+					audio = field(b, "audiosource"), video = field(b, "videosource"), classes = classes }
+			end
+			-- The room binding in the provider shape of the SDK's TV example
+			-- (proxy protocol 116_proxy_and_protocol_best_practices/_2-AUTOBINDINGSANDTVDRIVERS.md),
+			-- as the owner's AWOL driver has it.
+			assert.same({ name = "Room Selection - Output", type = "7", consumer = "False", audio = "True",
+				video = "True", classes = { "VIDEO_SELECTION", "AUDIO_SELECTION", "AUDIO_VOLUME" } }, shape(7000))
+			for _, id in ipairs({ 4000, 4001, 4002 }) do
+				local out = shape(id)
+				assert.same({ "6", "False", "True", "False" }, { out.type, out.consumer, out.audio, out.video },
+					"audio output " .. id .. " provides audio")
+			end
+			for _, id in ipairs({ 1000, 1001, 1002, 1003, 1004, 3000, 3001, 3002, 3003, 3004 }) do
+				assert.equal("True", shape(id).consumer, "input " .. id .. " consumes")
+			end
+			assert.same({ 5001, 1000, 1001, 1002, 1003, 1004, 3000, 3001, 3002, 3003, 3004, 4000, 4001, 4002, 7000 }, ids)
+			assert.truthy(bare:find("<capabilities>", 1, true))
+			assert.truthy(bare:find("<has_discrete_input_select>True</has_discrete_input_select>", 1, true))
+			assert.truthy(bare:find("navigator_display_option", 1, true), "the icon set")
+			assert.equal("icons/devices_sm/vizio_smartcast_16.png", bare:match("<small[^>]*>(.-)</small>"))
+			assert.equal("icons/devices_lg/vizio_smartcast_32.png", bare:match("<large[^>]*>(.-)</large>"))
 		end)
 
-		it("declares Driver Version and Debug Mode, and Dev Server in development builds only", function()
-			local names = {}
-			for body in bare:gmatch("<property>(.-)</property>") do names[#names + 1] = field(body, "name") end
-			assert.same({ "Driver Version", "Debug Mode", "Dev Server" }, names)
+		it("declares the rows of section 3 in its order, Dev Server last in development builds only", function()
+			assert.same(PROPERTY_ORDER, each_field(bare, "property", "name"))
 			local block = xml:match("<!%-%- DEV%-ONLY BEGIN.-<!%-%- DEV%-ONLY END %-%->")
 			assert.truthy(block and block:find("<name>Dev Server</name>", 1, true))
+			local writable = {}
+			for body in bare:gmatch("<property>(.-)</property>") do
+				if field(body, "readonly") == "false" then writable[#writable + 1] = field(body, "name") end
+			end
+			assert.same({ "TV Address", "Find And Follow Address", "Input Switch Delay (s)", "Power On Delay (s)",
+				"Debug Mode", "Dev Server" }, writable, "the information rows are read-only (T53)")
+		end)
+
+		it("declares the actions of section 4, each with its own sort_order, and the programming of section 5", function()
+			local actions = each_field(bare, "action", "name")
+			assert.same({ "Find TV", "Pair TV", "Enter PIN", "Cancel Pairing", "Forget Pairing", "Use This Address",
+				"Use Quick Start Mode", "Use Last Input At Power On", "Restart TV", "Refresh", "Test Connection",
+				"Diagnostics" }, actions)
+			local orders = {}
+			for i, order in ipairs(each_field(bare, "action", "sort_order")) do
+				orders[i] = tonumber(order)
+				assert.equal(i - 1, orders[i], actions[i])
+			end
+			assert.same(actions, each_field(bare, "action", "command"), "each action's command is its name")
+			local events = {}
+			for _, id in ipairs(each_field(bare, "event", "id")) do events[#events + 1] = tonumber(id) end
+			assert.same({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, events)
+			assert.same({ "IS_ON", "CURRENT_INPUT", "CURRENT_APP", "IS_MUTED", "IS_ONLINE" },
+				each_field(bare, "conditional", "name"))
+			local commands = each_field(bare:match("<commands>(.-)</commands>"), "command", "name")
+			assert.equal(14, #commands)
+			assert.equal("Launch App", commands[1])
+			local _, dynamic = bare:gsub("<type>DYNAMIC_LIST</type>", "")
+			assert.equal(2, dynamic, "Set Picture Mode and Sleep Timer, answered by GetCommandParamList")
 		end)
 	end)
 
 	describe("startup", function()
-		it("does nothing before late init, then shows its version with Debug Mode off", function()
+		it("touches nothing unsafe before late init, then shows its version first with Debug Mode off", function()
 			local env, c4 = fake.load_driver(DRIVER, {})
 			env.OnDriverInit("DIT_ADDING")
 			-- UpdateProperty, SetTimer and GetDriverConfigInfo are not safe
-			-- before late init [API 22_miscellaneous/_25.2-SafeUsageTable.md].
-			assert.same({}, c4.calls)
+			-- before late init [API 22_miscellaneous/_25.2-SafeUsageTable.md];
+			-- the store's reads and the variables are.
+			for _, call in ipairs(c4.calls) do
+				assert.truthy(call.name == "PersistGetValue" or call.name == "AddVariable", call.name)
+			end
 			env.OnDriverLateInit("DIT_ADDING")
 			assert.equal("1", env.Properties["Driver Version"])
-			assert.same({ { "Driver Version", "1" } }, c4.calls_to("UpdateProperty"))
+			assert.same({ "Driver Version", "1" }, c4.calls_to("UpdateProperty")[1], "the first row written")
 			assert.is_false(log.enabled("debug"))
-			assert.same({}, c4.active_timers())
 		end)
 
 		it("applies a Debug Mode already On at late init, and follows its changes", function()
@@ -177,24 +258,30 @@ describe("VIZIO SmartCast TV driver", function()
 			c4.config_info.version = ""
 			env.OnDriverLateInit("DIT_ADDING")
 			assert.equal("", env.Properties["Driver Version"])
-			assert.same({ 5000 }, delays(c4))
-			c4.fire_timers()
-			assert.same({ 10000 }, delays(c4))
+			assert.equal(1, lookups(c4))
+			c4.advance(4999)
+			assert.equal(1, lookups(c4))
+			c4.advance(1)
+			assert.equal(2, lookups(c4), "the second look at 5 s")
 			c4.config_info.version = "7"
-			c4.fire_timers()
+			c4.advance(10000)
+			assert.equal(3, lookups(c4), "the third 10 s later")
 			assert.equal("7", env.Properties["Driver Version"])
-			assert.same({}, delays(c4), "found: no third look")
+			c4.advance(60000)
+			assert.equal(3, lookups(c4), "found: no fourth look")
+			env.OnDriverDestroyed("DIT_UPDATING")
 		end)
 
 		it("gives up after the third look", function()
 			local env, c4 = fake.load_driver(DRIVER, {})
 			c4.config_info.version = ""
 			env.OnDriverLateInit("DIT_ADDING")
-			c4.fire_timers()
-			c4.fire_timers()
-			assert.same({}, delays(c4))
+			c4.advance(15000)
+			assert.equal(3, lookups(c4))
+			c4.advance(3600000)
+			assert.equal(3, lookups(c4))
 			assert.equal("", env.Properties["Driver Version"])
-			assert.equal(3, #c4.calls_to("GetDriverConfigInfo"))
+			env.OnDriverDestroyed("DIT_UPDATING")
 		end)
 
 		it("shows the build's own stamp when Director answers the lookup with nothing", function()
@@ -203,7 +290,9 @@ describe("VIZIO SmartCast TV driver", function()
 				c4.config_info.version = ""
 				env.OnDriverLateInit("DIT_ADDING")
 				assert.equal("196", env.Properties["Driver Version"])
-				assert.same({}, delays(c4))
+				c4.advance(60000)
+				assert.equal(1, lookups(c4), "no second look")
+				env.OnDriverDestroyed("DIT_UPDATING")
 			end)
 		end)
 
@@ -211,19 +300,24 @@ describe("VIZIO SmartCast TV driver", function()
 			local env, c4 = fake.load_driver(DRIVER, {})
 			c4.config_info.version = ""
 			env.OnDriverLateInit("DIT_STARTUP")
-			c4.fire_timers()
-			assert.same({ 10000 }, delays(c4))
+			c4.advance(5000)
+			assert.equal(2, lookups(c4), "the second look; the third is due 10 s later")
 			env.OnDriverLateInit("DIT_UPDATING")
-			assert.same({ 5000 }, delays(c4), "the pending look was replaced")
+			assert.equal(3, lookups(c4), "late init looks again at once")
+			c4.advance(5000)
+			assert.equal(4, lookups(c4), "the new chain's second look")
+			c4.advance(5000)
+			assert.equal(4, lookups(c4), "the replaced chain's third look never comes")
 			env.OnDriverDestroyed("DIT_UPDATING")
-			assert.same({}, delays(c4))
+			assert.same({}, c4.active_timers())
 			c4.config_info.version = "7"
-			assert.equal(0, c4.fire_timers())
+			c4.advance(3600000)
+			assert.equal(4, lookups(c4))
 			assert.equal("", env.Properties["Driver Version"], "no stray write after the destroy")
 			assert.has_no.errors(function() env.OnDriverDestroyed("DIT_UPDATING") end, "nothing pending is fine")
 		end)
 
-		it("ignores commands, proxy messages and properties it has no handler for", function()
+		it("answers an action, a command, a proxy message or a property it does not know with nothing", function()
 			local env, c4 = fake.load_driver(DRIVER, {})
 			env.OnDriverLateInit("DIT_STARTUP")
 			c4.calls = {}
@@ -231,14 +325,16 @@ describe("VIZIO SmartCast TV driver", function()
 			assert.has_no.errors(function()
 				env.ExecuteCommand("LUA_ACTION", { ACTION = "Some Action" })
 				env.ExecuteCommand("DEV_RELOAD", {})
-				env.ReceivedFromProxy(5001, "ON", {})
+				env.ReceivedFromProxy(5001, "NO_SUCH_COMMAND", {})
+				env.ReceivedFromProxy(5002, "ON", {})
 				env.OnPropertyChanged("Driver Version")
 			end)
 			assert.same({}, c4.calls)
 			assert.same({}, lines)
+			env.OnDriverDestroyed("DIT_UPDATING")
 		end)
 
-		it("makes no network call: no url transfer, no connection, nothing sent", function()
+		it("makes no network call at start while TV Address is empty: the search waits for its timer", function()
 			local env, c4 = fake.load_driver(DRIVER, {})
 			env.OnDriverInit("DIT_ADDING")
 			env.OnDriverLateInit("DIT_ADDING")
@@ -247,6 +343,7 @@ describe("VIZIO SmartCast TV driver", function()
 				"SendToProxy" }) do
 				assert.same({}, c4.calls_to(name), name)
 			end
+			env.OnDriverDestroyed("DIT_UPDATING")
 		end)
 	end)
 
@@ -286,11 +383,13 @@ describe("VIZIO SmartCast TV driver", function()
 			with_build_kind("release", function()
 				local env, c4 = fake.load_driver(DRIVER, {})
 				env.OnDriverInit("DIT_ADDING")
-				assert.same({ { "AllowExecute", false } }, (function()
-					local out = {}
-					for _, call in ipairs(c4.calls) do out[#out + 1] = { call.name, call.args[1] } end
-					return out
-				end)(), "AllowExecute, which is safe in OnDriverInit, and nothing else")
+				assert.same({ "AllowExecute", false }, { c4.calls[1].name, c4.calls[1].args[1] }, "first of all")
+				for i = 2, #c4.calls do
+					local name = c4.calls[i].name
+					assert.truthy(name == "PersistGetValue" or name == "AddVariable",
+						"then only what is safe in OnDriverInit: " .. name)
+				end
+				assert.equal(1, #c4.calls_to("AllowExecute"))
 				env.OnDriverLateInit("DIT_ADDING")
 				assert.equal("1", env.Properties["Driver Version"])
 			end)
@@ -402,7 +501,10 @@ describe("VIZIO SmartCast TV driver", function()
 					env.OnPropertyChanged("Dev Server")
 					assert.equal("1", env.Properties["Driver Version"])
 					assert.same({}, c4.transfers, "no loop, no request")
-					assert.same({}, c4.active_timers())
+					for _, args in ipairs(c4.calls_to("SetTimer")) do
+						assert.is_false(args[2], "no repeating timer: the loop's poll is the only one")
+					end
+					env.OnDriverDestroyed("DIT_UPDATING")
 				end)
 			end)
 			assert.same({}, printed)
@@ -436,12 +538,14 @@ describe("VIZIO SmartCast TV driver", function()
 				local env, c4 = fake.load_driver(DRIVER, { ["Dev Server"] = DEV_SERVER })
 				c4.config_info.version = ""
 				env.OnDriverLateInit("DIT_STARTUP")
-				assert.same({ 5000 }, delays(c4), "a version look pending when the reload comes")
+				assert.equal(1, lookups(c4), "a version look pending when the reload comes")
 				-- The reload (common/devloop.lua): OnDriverDestroyed, the driver's
 				-- modules cleared but the loop's own, driver.lua again, both inits.
 				env.OnDriverDestroyed("DIT_UPDATING")
+				assert.same({}, c4.active_timers(), "the old code's timers, every module's, are gone")
 				for name in pairs(package.loaded) do
-					if name:match("^common%.") and name ~= "common.log" and name ~= "common.devloop" then
+					if (name:match("^common%.") or name:match("^vz%.")) and name ~= "common.log"
+						and name ~= "common.devloop" then
 						package.loaded[name] = nil
 					end
 				end
@@ -452,7 +556,11 @@ describe("VIZIO SmartCast TV driver", function()
 				env.OnDriverLateInit("DIT_UPDATING")
 				assert.same({ { "start", DEV_SERVER }, { "start", DEV_SERVER } }, stub.calls,
 					"once per late init; start is the loop's to make idempotent for one host")
-				assert.same({ 5000 }, delays(c4), "one version look, the new code's")
+				assert.equal(2, lookups(c4))
+				c4.advance(5000)
+				assert.equal(3, lookups(c4), "one chain of version looks, the new code's")
+				c4.advance(10000)
+				assert.equal(4, lookups(c4))
 				env.Properties["Dev Server"] = ""
 				env.OnPropertyChanged("Dev Server")
 				assert.same({ "stop" }, stub.calls[3], "the new code's handler answers")

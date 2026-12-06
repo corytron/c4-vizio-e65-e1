@@ -15,7 +15,77 @@ listed; what a prerelease brought is in the release that follows it.
 ## Unreleased
 
 ### Added
-- A first, empty driver, `vizio_smartcast.c4z`, listed in Composer as
-  **VIZIO SmartCast TV**: it shows its Driver Version and a Debug Mode
-  setting, and its Documentation tab says that it is not ready for use. It
-  does not talk to a TV yet (#1).
+- **A Control4 TV for VIZIO SmartCast TVs**: the driver
+  `vizio_smartcast.c4z`, listed in Composer as **VIZIO SmartCast TV**, takes
+  Control4's `tv` proxy, so the TV goes into rooms, Navigators and
+  programming like Control4's own TV drivers. It talks only to the TV, over
+  the TV's own HTTPS interface on the local network: no internet, no cloud
+  or VIZIO account, no IR and no HDMI-CEC. Control4 OS 3.3.0 or newer (#2).
+- **Inputs** HDMI 1 to HDMI 4 and Component, each its own discrete input
+  chosen by Control4's routing and read back from the TV;
+  `Input Switch Delay (s)` sets how long after a power-on the input is set
+  (#2).
+- **Volume and mute** when the TV is the room's audio end point: the level
+  from 0 to 100 for sliders, single steps, held buttons that ramp, and
+  discrete mute, all read back from the TV (#2).
+- **Power on and off** with discrete commands only, each confirmed by
+  reading the TV back: Control4 is told the TV is on only once the TV says
+  so: on in about 3 seconds and off in about 2.5 on the E65-E1 in Quick
+  Start, which the `Use Quick Start Mode` action sets on a click; when the
+  TV does not answer, the driver sends Wake-on-LAN to its wired and Wi-Fi
+  MAC addresses. Mute and input changes the TV shows while switching on or
+  off are not reported as changes. A power-on that has not landed after 20 seconds is reported
+  with its reason and fires `Power-On Failed`. `Power On Delay (s)` holds
+  Control4's "on" for a source that needs the TV settled first (#2).
+- **The full remote key set**: the arrows, OK, Back, Menu, Info, Home,
+  Exit, captions, play, pause, fast forward and rewind, channel, picture
+  mode and wide keys, the digits and typed text, from Control4 remotes when
+  the room sends them to the TV and from programming (#2).
+- **Finds the TV by itself and follows it**: with `TV Address` empty, the
+  driver finds the TV on the local network (mDNS) and checks it by its
+  serial number and device id; when the TV moves to a new address, the
+  driver follows it there after the same check. A typed address always
+  wins; `Find And Follow Address` Off, or clearing an address the device
+  had, stops the searching and following; `Find TV` and `Use This Address`
+  pick among several TVs (#2).
+- **Pairing from Composer**: `Pair TV` shows a PIN on the TV, `Enter PIN`
+  finishes it, `Cancel Pairing` and `Forget Pairing` undo it. The TV's key
+  is kept in the controller's encrypted storage, never in a property, the
+  log or the project, and is sent only to an address that has just answered
+  as the paired TV. The driver never pairs by itself (#2).
+- **Status in Composer**: `Status` and `Last Action` say what the driver is
+  doing and what to do; `Power State`, `Power Mode`, `Current Input`,
+  `Current App`, `Volume`, `TV`, `Pairing`, `Found By`, `TV Identity`,
+  `MAC Addresses` and `Inputs` (each input with the source connected to
+  it) show the TV's real state; the actions `Refresh`, `Test Connection` and
+  `Diagnostics` (a report without private data) help with a problem (#2).
+- **Programming**: 14 events (among them the TV turned on or off, or its
+  input changed, outside Control4; went offline; pairing lost; power-on
+  failed; address changed), 8 variables, 5 conditionals, and commands to
+  launch any of fifty built-in apps or any other app by its ids, send a
+  key, type text, set the volume, set the picture mode from the TV's own
+  list (each input keeps its own), blank the screen and light it again,
+  set the sleep timer, restart the TV where its menu offers it (found by
+  its exact name, "Reboot TV" on the E65-E1, never a reset), and select an
+  input directly (#2).
+- **Icons**: the TV's own picture, a crisp low-poly drawing of a slim flat
+  panel on two feet, in Composer and on Navigators, drawn for each size
+  Control4 asks for (#2).
+- **Documentation tab**: the manual for owners and dealers in Composer:
+  setting up the TV (Quick Start rather than Eco, sound, CEC), adding,
+  finding and pairing it, connections and rooms, every property, action and
+  programming item, privacy, troubleshooting and limits (#2).
+
+### Known limits
+- **Not yet tested on a real TV or in Composer**: so far the driver is
+  tested against an imitation of the TV and of Control4. The checks on the
+  author's 2017 E65-E1 and his controller come before the first release;
+  what waits for them is marked "Not yet verified" in the Documentation tab
+  (#2).
+- A TV in Eco power mode (the factory setting) leaves the network when off:
+  the driver wakes it by Wake-on-LAN (the E65-E1 woke in about 6 seconds,
+  even over Wi-Fi), learns that it is off only from its silence, and cannot
+  tell it from a TV that is unplugged; Quick Start is the better setting
+  (#2).
+- Apps are launched by programming commands; apps as Control4 sources come
+  in a later release (#2).

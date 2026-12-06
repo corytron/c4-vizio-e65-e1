@@ -16,46 +16,214 @@
 	<modified>12/05/2026 12:00 PM</modified>
 	<!-- tools/build.sh stamps the git commit count here in the staged copy. -->
 	<version>1</version>
+	<small image_source="c4z">icons/devices_sm/vizio_smartcast_16.png</small>
+	<large image_source="c4z">icons/devices_lg/vizio_smartcast_32.png</large>
 	<control>lua_gen</control>
 	<!-- Lower case: Composer's driver search shows the Control word only for
 	     a value it knows, and every value it knows is lower case (a finding
 	     of the owner's earlier drivers). -->
 	<controlmethod>ip</controlmethod>
 	<driver>DriverWorks</driver>
-	<!-- The scaffold: a combo driver, its own UI in Composer and no Control4
-	     proxy [verified: Fundamentals 5_important_concepts_and_terminology/
-	     _2.5-COMBODRIVER.md: the combo element and a proxy entry naming the
-	     driver itself]. The v1 contract gives it the tv proxy and its
-	     bindings: a released driver can never change its proxy, and this
-	     skeleton is never released. No icons, connections, capabilities,
-	     actions or events yet. -->
-	<combo>true</combo>
-	<!-- 3.3.0 is a stand-in, the floor of the owner's other drivers; the v1
-	     contract replaces it with the minimum it picks and justifies. The
+	<!-- XML 15_common_xml/_100-composercatagories.md (a child of devicedata),
+	     as the owner's AWOL projector driver declares it. -->
+	<composer_categories>
+		<category>Audio/Video</category>
+	</composer_categories>
+	<!-- 3.3.0 (v1-design.md D20, research/02 section 12): everything the
+	     driver needs is 2.10.5 or older except sort_order, which is 3.3.0. The
 	     element is documented as a top-level devicedata tag giving the
 	     minimum OS for an automatic driver update [verified: Fundamentals
 	     14_updating_released_drivers/_1-UPDATINGRELEASEDDRIVERS.md]; what it
 	     does for a manual install is not documented. -->
 	<minimum_os_version>3.3.0</minimum_os_version>
+	<!-- v1-design.md D1, section 2: the tv proxy, for ever (a released driver
+	     can never change its proxy, Fundamentals 14_updating_released_drivers/
+	     _2-DRIVERUPDATECONSIDERATIONS.md). XML 15_common_xml/_31-proxies.md. -->
+	<proxies>
+		<proxy proxybindingid="5001" primary="True" name="VIZIO SmartCast TV" image_source="c4z" small_image="icons/devices_sm/vizio_smartcast_16.png" large_image="icons/devices_lg/vizio_smartcast_32.png">tv</proxy>
+	</proxies>
+	<!-- research/02 section 5.1; names as in XML 15_common_xml/_33-capabilities.md.
+	     throttled_vol_ms_rate and transports are not declared (D16, D17). -->
+	<capabilities>
+		<has_discrete_input_select>True</has_discrete_input_select>
+		<has_toad_input_select>False</has_toad_input_select>
+		<has_audio>True</has_audio>
+		<has_up_down_volume_control>True</has_up_down_volume_control>
+		<has_discrete_volume_control>True</has_discrete_volume_control>
+		<has_discrete_mute_control>True</has_discrete_mute_control>
+		<has_toggle_mute_control>True</has_toggle_mute_control>
+		<has_discrete_channel_select>False</has_discrete_channel_select>
+		<has_channel_up_down>False</has_channel_up_down>
+		<requires_channel_after_input>False</requires_channel_after_input>
+		<has_discrete_bass_control>False</has_discrete_bass_control>
+		<has_up_down_bass_control>False</has_up_down_bass_control>
+		<has_discrete_treble_control>False</has_discrete_treble_control>
+		<has_up_down_treble_control>False</has_up_down_treble_control>
+		<has_discrete_balance_control>False</has_discrete_balance_control>
+		<has_up_down_balance_control>False</has_up_down_balance_control>
+		<has_discrete_loudness_control>False</has_discrete_loudness_control>
+		<has_toggle_loudness_control>False</has_toggle_loudness_control>
+		<video_consumer_count>5</video_consumer_count>
+		<audio_consumer_count>5</audio_consumer_count>
+		<audio_provider_count>3</audio_provider_count>
+		<video_provider_count>0</video_provider_count>
+		<!-- docs/icons-design.md; UI button proxy 104_ui_button_proxy_capabilities. -->
+		<navigator_display_option proxybindingid="5001">
+			<display_icons>
+				<Icon width="70" height="70">controller://driver/vizio_smartcast/icons/device/experience_70.png</Icon>
+				<Icon width="90" height="90">controller://driver/vizio_smartcast/icons/device/experience_90.png</Icon>
+				<Icon width="300" height="300">controller://driver/vizio_smartcast/icons/device/experience_300.png</Icon>
+				<Icon width="512" height="512">controller://driver/vizio_smartcast/icons/device/experience_512.png</Icon>
+				<Icon width="1024" height="1024">controller://driver/vizio_smartcast/icons/device/experience_1024.png</Icon>
+			</display_icons>
+		</navigator_display_option>
+	</capabilities>
 	<config>
 		<script jit="1" file="driver.lua"/>
 		<documentation file="www/documentation.html"/>
+		<!-- Properties (v1-design.md section 3, in its order), actions (section 4),
+		     commands, conditionals and events (section 5): pasted from
+		     docs/driver-xml-surface.md, which was generated from the Lua tables
+		     (vz.rows, vz.address, vz.power, vz.actions, vz.programming);
+		     vz_actions_spec and vz_programming_spec hold this copy to them. -->
 		<properties>
 			<property>
 				<name>Driver Version</name>
-				<default></default>
 				<type>STRING</type>
 				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>Status</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>What the driver is doing, or what is wrong and what to do</tooltip>
+			</property>
+			<property>
+				<name>Last Action</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>The outcome of the last action or command; the whole text is in the Lua log</tooltip>
+			</property>
+			<property>
+				<name>Power State</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>On, Standby or Unknown, as the TV reports it</tooltip>
+			</property>
+			<property>
+				<name>Power Mode</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>The TV's own Power Mode setting: in Eco the TV cannot be turned on over the network (see Use Quick Start Mode)</tooltip>
+			</property>
+			<property>
+				<name>Current Input</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>Current App</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>Volume</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>TV</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>Model, firmware and API version, as the TV reports them</tooltip>
+			</property>
+			<property>
+				<name>Pairing</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>Pair with the actions Pair TV, then Enter PIN with the PIN the TV shows</tooltip>
+			</property>
+			<property>
+				<name>TV Address</name>
+				<type>STRING</type>
+				<readonly>false</readonly>
+				<default></default>
+				<tooltip>Leave empty and the driver finds the TV; an address typed here is used instead</tooltip>
+			</property>
+			<property>
+				<name>Found By</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>Find And Follow Address</name>
+				<type>LIST</type>
+				<readonly>false</readonly>
+				<items>
+					<item>On</item>
+					<item>Off</item>
+				</items>
+				<default>On</default>
+				<tooltip>On: the driver finds the TV and follows it to a new address. Off: no search, no follow</tooltip>
+			</property>
+			<property>
+				<name>TV Identity</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>MAC Addresses</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+			</property>
+			<property>
+				<name>Inputs</name>
+				<type>STRING</type>
+				<readonly>true</readonly>
+				<default></default>
+				<tooltip>The Control4 source bound to each input and the TV's own name for it; the full list is in the Lua log</tooltip>
+			</property>
+			<property>
+				<name>Input Switch Delay (s)</name>
+				<type>RANGED_INTEGER</type>
+				<readonly>false</readonly>
+				<minimum>0</minimum>
+				<maximum>10</maximum>
+				<default>2</default>
+				<tooltip>Seconds between the TV turning on and the driver switching its input</tooltip>
+			</property>
+			<property>
+				<name>Power On Delay (s)</name>
+				<type>RANGED_INTEGER</type>
+				<readonly>false</readonly>
+				<minimum>0</minimum>
+				<maximum>30</maximum>
+				<default>0</default>
+				<tooltip>Seconds Control4 is told to wait after the TV reports on, before the room goes on</tooltip>
 			</property>
 			<property>
 				<name>Debug Mode</name>
 				<type>LIST</type>
+				<readonly>false</readonly>
 				<items>
 					<item>Off</item>
 					<item>On</item>
 				</items>
 				<default>Off</default>
-				<readonly>false</readonly>
+				<tooltip>On logs everything to the Lua log; it turns itself Off after 4 hours</tooltip>
 			</property>
 			<!-- DEV-ONLY BEGIN: tools/build.sh strips this block from release
 				 builds (docs/dev-loop.md); development builds keep it. -->
@@ -67,8 +235,743 @@
 			</property>
 			<!-- DEV-ONLY END -->
 		</properties>
+		<actions>
+			<action>
+				<name>Find TV</name>
+				<command>Find TV</command>
+				<sort_order>0</sort_order>
+			</action>
+			<action>
+				<name>Pair TV</name>
+				<command>Pair TV</command>
+				<sort_order>1</sort_order>
+			</action>
+			<action>
+				<name>Enter PIN</name>
+				<command>Enter PIN</command>
+				<sort_order>2</sort_order>
+				<params>
+					<param>
+						<name>PIN</name>
+						<type>STRING</type>
+					</param>
+				</params>
+			</action>
+			<action>
+				<name>Cancel Pairing</name>
+				<command>Cancel Pairing</command>
+				<sort_order>3</sort_order>
+			</action>
+			<action>
+				<name>Forget Pairing</name>
+				<command>Forget Pairing</command>
+				<sort_order>4</sort_order>
+				<params>
+					<param>
+						<name>Confirm</name>
+						<type>LIST</type>
+						<items>
+							<item>No</item>
+							<item>Yes, forget</item>
+						</items>
+						<default>No</default>
+					</param>
+				</params>
+			</action>
+			<action>
+				<name>Use This Address</name>
+				<command>Use This Address</command>
+				<sort_order>5</sort_order>
+				<params>
+					<param>
+						<name>Address</name>
+						<type>STRING</type>
+					</param>
+				</params>
+			</action>
+			<action>
+				<name>Use Quick Start Mode</name>
+				<command>Use Quick Start Mode</command>
+				<sort_order>6</sort_order>
+			</action>
+			<action>
+				<name>Use Last Input At Power On</name>
+				<command>Use Last Input At Power On</command>
+				<sort_order>7</sort_order>
+			</action>
+			<action>
+				<name>Restart TV</name>
+				<command>Restart TV</command>
+				<sort_order>8</sort_order>
+			</action>
+			<action>
+				<name>Refresh</name>
+				<command>Refresh</command>
+				<sort_order>9</sort_order>
+			</action>
+			<action>
+				<name>Test Connection</name>
+				<command>Test Connection</command>
+				<sort_order>10</sort_order>
+			</action>
+			<action>
+				<name>Diagnostics</name>
+				<command>Diagnostics</command>
+				<sort_order>11</sort_order>
+			</action>
+		</actions>
+		<commands>
+			<command>
+				<name>Launch App</name>
+				<description>Launch PARAM1 on NAME</description>
+				<sort_order>0</sort_order>
+				<params>
+					<param>
+						<name>App</name>
+						<type>LIST</type>
+						<items>
+							<item>SmartCast Home</item>
+							<item>Netflix</item>
+							<item>YouTube</item>
+							<item>Prime Video</item>
+							<item>Disney+</item>
+							<item>Hulu</item>
+							<item>HBO Max</item>
+							<item>Apple TV+</item>
+							<item>Paramount+</item>
+							<item>Peacock</item>
+							<item>YouTube TV</item>
+							<item>Plex</item>
+							<item>Pluto TV</item>
+							<item>Tubi</item>
+							<item>Fandango at Home</item>
+							<item>WatchFree+</item>
+							<item>WatchFree+ On Demand</item>
+							<item>Haystack News</item>
+							<item>Crackle</item>
+							<item>iHeartRadio</item>
+							<item>Pandora</item>
+							<item>Sling TV</item>
+							<item>Starz</item>
+							<item>XUMO</item>
+							<item>Acorn TV</item>
+							<item>Adventure 2 Learning</item>
+							<item>Amazon Music</item>
+							<item>AsianCrush</item>
+							<item>Blackdove</item>
+							<item>CBS News</item>
+							<item>ConTV</item>
+							<item>Curiosity Stream</item>
+							<item>Dark Matter TV</item>
+							<item>DAZN</item>
+							<item>Dove Channel</item>
+							<item>FilmRise</item>
+							<item>Flixfling</item>
+							<item>Free Games by Play.Works</item>
+							<item>HappyKids.tv</item>
+							<item>Local Now</item>
+							<item>Love Destination</item>
+							<item>MagellanTV</item>
+							<item>Movies Anywhere</item>
+							<item>NBC</item>
+							<item>Newsy</item>
+							<item>Party Tyme Karaoke</item>
+							<item>PBS Kids</item>
+							<item>Redbox</item>
+							<item>Row8</item>
+							<item>Sesame Street</item>
+							<item>Toon Goggles</item>
+						</items>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Launch Custom App</name>
+				<description>Launch app PARAM2 of name space PARAM1 on NAME (message PARAM3: leave empty)</description>
+				<sort_order>1</sort_order>
+				<params>
+					<param>
+						<name>NAME_SPACE</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>0</minimum>
+						<maximum>255</maximum>
+					</param>
+					<param>
+						<name>APP_ID</name>
+						<type>STRING</type>
+					</param>
+					<param>
+						<name>MESSAGE</name>
+						<type>STRING</type>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Send Key</name>
+				<description>Press PARAM1 on the remote of NAME</description>
+				<sort_order>2</sort_order>
+				<params>
+					<param>
+						<name>Key</name>
+						<type>LIST</type>
+						<items>
+							<item>Power On</item>
+							<item>Power Off</item>
+							<item>Volume Up</item>
+							<item>Volume Down</item>
+							<item>Mute On</item>
+							<item>Mute Off</item>
+							<item>Mute Toggle</item>
+							<item>Up</item>
+							<item>Down</item>
+							<item>Left</item>
+							<item>Right</item>
+							<item>OK</item>
+							<item>Back</item>
+							<item>Menu</item>
+							<item>Info</item>
+							<item>Home</item>
+							<item>Exit</item>
+							<item>Closed Captions</item>
+							<item>Play</item>
+							<item>Pause</item>
+							<item>Fast Forward</item>
+							<item>Rewind</item>
+							<item>Stop</item>
+							<item>Next</item>
+							<item>Previous</item>
+							<item>Channel Up</item>
+							<item>Channel Down</item>
+							<item>Previous Channel</item>
+							<item>Picture Mode</item>
+							<item>Wide</item>
+							<item>Picture Size</item>
+							<item>Next Input</item>
+							<item>0</item>
+							<item>1</item>
+							<item>2</item>
+							<item>3</item>
+							<item>4</item>
+							<item>5</item>
+							<item>6</item>
+							<item>7</item>
+							<item>8</item>
+							<item>9</item>
+						</items>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Type Text</name>
+				<description>Type PARAM1 into the text field shown on NAME</description>
+				<sort_order>3</sort_order>
+				<params>
+					<param>
+						<name>Text</name>
+						<type>STRING</type>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Set Volume</name>
+				<description>Set the volume of NAME to PARAM1</description>
+				<sort_order>4</sort_order>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>0</minimum>
+						<maximum>100</maximum>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Set Picture Mode</name>
+				<description>Set the picture mode of NAME to PARAM1</description>
+				<sort_order>5</sort_order>
+				<params>
+					<param>
+						<name>Mode</name>
+						<type>DYNAMIC_LIST</type>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Blank Screen On</name>
+				<description>Turn the picture of NAME off and keep the sound</description>
+				<sort_order>6</sort_order>
+			</command>
+			<command>
+				<name>Blank Screen Off</name>
+				<description>Turn the picture of NAME back on (presses Back)</description>
+				<sort_order>7</sort_order>
+			</command>
+			<command>
+				<name>Sleep Timer</name>
+				<description>Set the sleep timer of NAME to PARAM1</description>
+				<sort_order>8</sort_order>
+				<params>
+					<param>
+						<name>Time</name>
+						<type>DYNAMIC_LIST</type>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Select Input</name>
+				<description>Switch NAME to PARAM1, turning it on if needed (the Control4 room does not follow)</description>
+				<sort_order>9</sort_order>
+				<params>
+					<param>
+						<name>Input</name>
+						<type>LIST</type>
+						<items>
+							<item>HDMI 1</item>
+							<item>HDMI 2</item>
+							<item>HDMI 3</item>
+							<item>HDMI 4</item>
+							<item>Component</item>
+						</items>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Restart TV</name>
+				<description>Restart NAME (if the TV offers it)</description>
+				<sort_order>10</sort_order>
+			</command>
+			<command>
+				<name>Bass</name>
+				<description>Set the bass of NAME to PARAM1 (if the TV offers it)</description>
+				<sort_order>11</sort_order>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>-12</minimum>
+						<maximum>12</maximum>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Treble</name>
+				<description>Set the treble of NAME to PARAM1 (if the TV offers it)</description>
+				<sort_order>12</sort_order>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>-12</minimum>
+						<maximum>12</maximum>
+					</param>
+				</params>
+			</command>
+			<command>
+				<name>Balance</name>
+				<description>Set the balance of NAME to PARAM1 (if the TV offers it)</description>
+				<sort_order>13</sort_order>
+				<params>
+					<param>
+						<name>Level</name>
+						<type>RANGED_INTEGER</type>
+						<minimum>-50</minimum>
+						<maximum>50</maximum>
+					</param>
+				</params>
+			</command>
+		</commands>
+		<conditionals>
+			<conditional>
+				<id>0</id>
+				<name>IS_ON</name>
+				<type>BOOL</type>
+				<condition_statement>TV is on</condition_statement>
+				<description>NAME is on is STRING</description>
+				<true_text>True</true_text>
+				<false_text>False</false_text>
+				<sort_order>0</sort_order>
+			</conditional>
+			<conditional>
+				<id>1</id>
+				<name>CURRENT_INPUT</name>
+				<type>LIST</type>
+				<condition_statement>Current input</condition_statement>
+				<description>NAME current input is LOGIC STRING</description>
+				<items>
+					<item>HDMI 1</item>
+					<item>HDMI 2</item>
+					<item>HDMI 3</item>
+					<item>HDMI 4</item>
+					<item>Component</item>
+					<item>SmartCast</item>
+				</items>
+				<sort_order>1</sort_order>
+			</conditional>
+			<conditional>
+				<id>2</id>
+				<name>CURRENT_APP</name>
+				<type>STRING</type>
+				<condition_statement>Current app</condition_statement>
+				<description>NAME current app is LOGIC STRING</description>
+				<sort_order>2</sort_order>
+			</conditional>
+			<conditional>
+				<id>3</id>
+				<name>IS_MUTED</name>
+				<type>BOOL</type>
+				<condition_statement>TV is muted</condition_statement>
+				<description>NAME is muted is STRING</description>
+				<true_text>True</true_text>
+				<false_text>False</false_text>
+				<sort_order>3</sort_order>
+			</conditional>
+			<conditional>
+				<id>4</id>
+				<name>IS_ONLINE</name>
+				<type>BOOL</type>
+				<condition_statement>TV answers on the network</condition_statement>
+				<description>NAME answers on the network is STRING</description>
+				<true_text>True</true_text>
+				<false_text>False</false_text>
+				<sort_order>4</sort_order>
+			</conditional>
+		</conditionals>
 	</config>
-	<proxies>
-		<proxy name="VIZIO SmartCast TV">vizio_smartcast</proxy>
-	</proxies>
+	<!-- docs/driver-xml-surface.md section 6 (v1-design.md section 5): ids fixed
+	     for ever (T66, T83); fired only through vz.programming's fire. -->
+	<events>
+		<event>
+			<id>0</id>
+			<name>Powered On</name>
+			<description>When NAME is turned on</description>
+			<sort_order>0</sort_order>
+		</event>
+		<event>
+			<id>1</id>
+			<name>Powered Off</name>
+			<description>When NAME is turned off</description>
+			<sort_order>1</sort_order>
+		</event>
+		<event>
+			<id>2</id>
+			<name>Turned On Outside Control4</name>
+			<description>When NAME is turned on outside Control4 (its own remote, casting, CEC)</description>
+			<sort_order>2</sort_order>
+		</event>
+		<event>
+			<id>3</id>
+			<name>Turned Off Outside Control4</name>
+			<description>When NAME is turned off outside Control4 (its own remote, auto power-off)</description>
+			<sort_order>3</sort_order>
+		</event>
+		<event>
+			<id>4</id>
+			<name>Input Changed</name>
+			<description>When the input of NAME changes</description>
+			<sort_order>4</sort_order>
+		</event>
+		<event>
+			<id>5</id>
+			<name>Input Changed Outside Control4</name>
+			<description>When the input of NAME is changed outside Control4</description>
+			<sort_order>5</sort_order>
+		</event>
+		<event>
+			<id>6</id>
+			<name>App Changed</name>
+			<description>When the app running on NAME changes</description>
+			<sort_order>6</sort_order>
+		</event>
+		<event>
+			<id>7</id>
+			<name>Volume Changed</name>
+			<description>When the volume of NAME changes</description>
+			<sort_order>7</sort_order>
+		</event>
+		<event>
+			<id>8</id>
+			<name>Mute Changed</name>
+			<description>When NAME is muted or unmuted</description>
+			<sort_order>8</sort_order>
+		</event>
+		<event>
+			<id>9</id>
+			<name>Went Offline</name>
+			<description>When NAME stops answering on the network</description>
+			<sort_order>9</sort_order>
+		</event>
+		<event>
+			<id>10</id>
+			<name>Came Online</name>
+			<description>When NAME answers on the network again</description>
+			<sort_order>10</sort_order>
+		</event>
+		<event>
+			<id>11</id>
+			<name>Pairing Lost</name>
+			<description>When NAME no longer accepts the driver's pairing (run Pair TV)</description>
+			<sort_order>11</sort_order>
+		</event>
+		<event>
+			<id>12</id>
+			<name>Power-On Failed</name>
+			<description>When NAME does not turn on when asked</description>
+			<sort_order>12</sort_order>
+		</event>
+		<event>
+			<id>13</id>
+			<name>Address Changed</name>
+			<description>When the network address of NAME changes</description>
+			<sort_order>13</sort_order>
+		</event>
+	</events>
+	<!-- v1-design.md section 2; research/02-control4-tv-proxy.md section 6.1.
+	     Ids never move: programming and pathing name inputs by them. XML
+	     15_common_xml/_34-connections.md (its TV example gives the class names). -->
+	<connections>
+		<connection>
+			<id>5001</id>
+			<facing>6</facing>
+			<connectionname>VIZIO SmartCast TV</connectionname>
+			<type>2</type>
+			<consumer>False</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>TV</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1000</id>
+			<facing>6</facing>
+			<connectionname>HDMI 1</connectionname>
+			<type>5</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1001</id>
+			<facing>6</facing>
+			<connectionname>HDMI 2</connectionname>
+			<type>5</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1002</id>
+			<facing>6</facing>
+			<connectionname>HDMI 3</connectionname>
+			<type>5</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1003</id>
+			<facing>6</facing>
+			<connectionname>HDMI 4</connectionname>
+			<type>5</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1004</id>
+			<facing>6</facing>
+			<connectionname>Component</connectionname>
+			<type>5</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>COMPONENT</classname>
+				</class>
+				<class>
+					<classname>COMPOSITE</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3000</id>
+			<facing>6</facing>
+			<connectionname>HDMI 1</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3001</id>
+			<facing>6</facing>
+			<connectionname>HDMI 2</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3002</id>
+			<facing>6</facing>
+			<connectionname>HDMI 3</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3003</id>
+			<facing>6</facing>
+			<connectionname>HDMI 4</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3004</id>
+			<facing>6</facing>
+			<connectionname>Component Audio</connectionname>
+			<type>6</type>
+			<consumer>True</consumer>
+			<audiosource>False</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>STEREO</classname>
+				</class>
+			</classes>
+		</connection>
+		<!-- Audio outputs: 4000 first, which the tv proxy events need
+		     (proxy protocol 30.5_tv_proxy_events/_0-HEADER.md). Each is a
+		     provider of audio (consumer False, audiosource True), as the
+		     owner's AWOL projector driver declares its outputs. -->
+		<connection proxybindingid="5001">
+			<id>4000</id>
+			<facing>6</facing>
+			<connectionname>Optical Out</connectionname>
+			<type>6</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>DIGITAL_OPTICAL</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>4001</id>
+			<facing>6</facing>
+			<connectionname>HDMI ARC Out</connectionname>
+			<type>6</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>HDMI</classname>
+				</class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>4002</id>
+			<facing>6</facing>
+			<connectionname>Analog Audio Out</connectionname>
+			<type>6</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>False</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>STEREO</classname>
+				</class>
+			</classes>
+		</connection>
+		<!-- The room binding: id 7000 so Composer's auto-binding finds it, in the
+		     provider shape of the SDK's TV example (proxy protocol
+		     116_proxy_and_protocol_best_practices/_2-AUTOBINDINGSANDTVDRIVERS.md:
+		     "Room Selection - Output", consumer False, audio and video source),
+		     with all three room classes, which can never be added to it later.
+		     The owner's AWOL projector driver declares it the same way. -->
+		<connection proxybindingid="5001">
+			<id>7000</id>
+			<facing>6</facing>
+			<connectionname>Room Selection - Output</connectionname>
+			<type>7</type>
+			<consumer>False</consumer>
+			<audiosource>True</audiosource>
+			<videosource>True</videosource>
+			<linelevel>True</linelevel>
+			<classes>
+				<class>
+					<classname>VIDEO_SELECTION</classname>
+				</class>
+				<class>
+					<classname>AUDIO_SELECTION</classname>
+				</class>
+				<class>
+					<classname>AUDIO_VOLUME</classname>
+				</class>
+			</classes>
+		</connection>
+	</connections>
 </devicedata>

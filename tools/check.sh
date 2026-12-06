@@ -4,7 +4,8 @@
 #
 # Ported from corytron/c4-appletv-companion@9aaa899 tools/check.sh (that
 # project's scaffold port, before its lua-openssl lane: docs/scaffold-design.md
-# section 3), without an e2e check: this project has no end-to-end harness yet.
+# section 3), with the e2e check of the AWOL project (tools/e2e_tv.sh against
+# tools/fakevizio.py).
 #
 # Usage: tools/check.sh [--strict] [--only <name>...]
 #   --strict          a check whose tool is not installed fails instead of
@@ -18,6 +19,9 @@
 #                on every core, the output of one luacheck run)
 #   lua-test     busted tests (tools/parallel.py busted: one busted a spec file on every
 #                core, then busted's total)
+#   e2e          tools/e2e_tv.sh: the driver's Lua in the fake runtime against tools/fakevizio.py
+#                over real loopback (curl for C4:url, a Python helper for UDP); needs sockets,
+#                so CI's --only lists leave it out
 #   lua-limits   python3 tools/lua_limits.py: no function of a Lua file under src/ has more
 #                than 180 locals or 50 upvalues (luac5.1 -p -l -l; Lua 5.1 stops at 200 and 60;
 #                the tool's own description says why)
@@ -64,7 +68,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
 
-ALL_CHECKS=(lua-lint lua-test lua-limits shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs)
+ALL_CHECKS=(lua-lint lua-test lua-limits e2e shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs)
 
 usage() {
 	echo "usage: tools/check.sh [--strict] [--only <name>...]" >&2
@@ -75,6 +79,7 @@ usage() {
 # (or a failure with --strict).
 tools_for() {
 	case "$1" in
+		e2e) echo curl lua5.1 python3 openssl ;;
 		lua-lint) echo luacheck python3 ;;
 		lua-test) echo busted python3 ;;
 		lua-limits) echo luac5.1 python3 ;;
@@ -256,6 +261,10 @@ check_changelog() {
 
 check_links() {
 	run python3 -I tools/check_links.py
+}
+
+check_e2e() {
+	run tools/e2e_tv.sh
 }
 
 check_doc_tabs() {
