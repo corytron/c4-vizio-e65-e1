@@ -257,11 +257,12 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 </ul>
 
 <h3 id="keys">Keys and Control4 remotes</h3>
+<p><b>Navigator's buttons for the TV.</b> The driver gives Navigators a button bar made for this TV: <b>Home</b> (SmartCast Home), <b>Settings</b> (the TV's settings menu), <b>Back</b>, <b>Info</b>, and <b>HDMI 1</b> to <b>HDMI 4</b>, each of which switches the TV straight to that input. Navigator decides where the bar sits on screen; the arrows and OK are Navigator's own d-pad.</p>
 <p>Control4 sends a remote's or a Navigator's keys to the room's selected source: with an Apple TV picked, the arrows go to the Apple TV, and only the volume and mute go to the TV. The TV gets keys when it is the device the room sends them to, and from programming: put the TV's own keys (Menu, picture mode, captions) on a Halo or keypad button with the <b>Send Key</b> command. The table says what the TV does with each command it receives.</p>
 <table>
 <tr><th>Control4 command</th><th>The TV</th><th>Checked on the E65-E1</th></tr>
 <tr><td>Up, Down, Left, Right, Enter (OK)</td><td>The arrows and OK. Held, an arrow repeats every 0.4 seconds until released, for at most 10 seconds; a held Enter presses once.</td><td><span class="tbc">Not yet verified</span></td></tr>
-<tr><td>Menu (and Settings), Back (and Cancel), Info, Home</td><td>The TV's Menu, Back, Info and SmartCast home keys; held, each presses once.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Menu (and Settings), Back (and Cancel), Info, Home (and Guide)</td><td>The TV's Menu, Back, Info and SmartCast home keys; held, each presses once. The E65-E1 has no guide, so Guide opens SmartCast Home.</td><td>Verified on the E65-E1 (Menu, Back, Info)</td></tr>
 <tr><td>Exit, closed captions</td><td>The Exit and captions keys; the sources disagree on their codes.</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Play, Pause, Scan forward, Scan back</td><td>Play, pause, fast forward and rewind, inside apps.</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Stop, Skip forward, Skip back</td><td>Stop, next and previous, inside apps; known from one key survey only.</td><td><span class="tbc">Not yet verified</span></td></tr>
@@ -269,10 +270,11 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <tr><td>Channel up, down, Recall</td><td>The TV's channel up, down and previous-channel keys, which may act inside some apps (WatchFree+).</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Aspect ratio</td><td>The TV's picture size key.</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Power, input, volume, mute</td><td>As described above.</td><td><span class="tbc">Not yet verified</span></td></tr>
-<tr><td>Input cycling (Pulse Input, TV Video)</td><td>Refused: <code>Not sent: TV inputs are set directly</code>; Control4's routing sets the input.</td><td>Nothing to check</td></tr>
+<tr><td>Input (Pulse Input)</td><td>The TV's input key, which opens the TV's own input picker on screen (pick with the arrows and OK).</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>TV Video, Input Toggle</td><td>Refused: <code>Not sent: TV inputs are set directly</code>; Control4's routing sets the input.</td><td>Nothing to check</td></tr>
 <tr><td>Channel numbers, presets, tuning</td><td>Refused: <code>Not sent: the TV has no tuner</code>.</td><td>Nothing to check</td></tr>
 <tr><td>Bass, treble, balance, loudness</td><td>Refused: <code>Not sent: tone is a programming command</code> (section 9).</td><td>Nothing to check</td></tr>
-<tr><td>Guide, Page up, Page down, picture-in-picture, PVR, Record, the colour buttons</td><td>Refused: the TV has no such key; nothing is sent, and <b>Last Action</b> says so.</td><td>Nothing to check</td></tr>
+<tr><td>Page up, Page down, picture-in-picture, PVR, Record, the colour buttons</td><td>Refused: the TV has no such key; nothing is sent, and <b>Last Action</b> says so.</td><td>Nothing to check</td></tr>
 </table>
 <p>The code that puts 2017 sets into the store demo mode is never sent, whatever a programming line asks.</p>
 

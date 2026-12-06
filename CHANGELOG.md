@@ -39,6 +39,10 @@ listed; what a prerelease brought is in the release that follows it.
   off are not reported as changes. A power-on that has not landed after 20 seconds is reported
   with its reason and fires `Power-On Failed`. `Power On Delay (s)` holds
   Control4's "on" for a source that needs the TV settled first (#2).
+- **Navigator buttons** made for this TV: a button bar with Home
+  (SmartCast Home), Settings (the TV's settings menu), Back, Info and one
+  button per HDMI input, which switches the TV straight to it. Guide opens
+  SmartCast Home and Input opens the TV's input picker (#24).
 - **The full remote key set**: the arrows, OK, Back, Menu, Info, Home,
   Exit, captions, play, pause, fast forward and rewind, channel, picture
   mode and wide keys, the digits and typed text, from Control4 remotes when
