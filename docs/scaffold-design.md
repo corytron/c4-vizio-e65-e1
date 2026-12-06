@@ -10,7 +10,7 @@ The owner decided on 2026-12-05 that this project, a Control4 DriverWorks driver
 
 | What | Value |
 | --- | --- |
-| Repository | `corytron/c4-vizio-e65-e1`, public, Apache-2.0; project board 6 "Vizio E65-E1 driver" |
+| Repository | `corytron/c4-vizio-e65-e1`, public, Apache-2.0; project board 6 "VIZIO E65-E1 driver" |
 | Local checkout | `~/projects/c4-vizio-e65-e1` |
 | Driver directory, package | `src/vizio_e65_e1/` → `build/vizio_e65_e1.c4z` (one package; `tools/build.sh` still builds one per `src/*/driver.xml`) |
 | Driver in Composer | name "VIZIO E65-E1"; manufacturer "VIZIO"; model "E65-E1"; creator "corytron (community)"; no `<replaces>` |
