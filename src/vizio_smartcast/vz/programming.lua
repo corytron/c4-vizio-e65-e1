@@ -580,6 +580,13 @@ CMD["Send_Key"] = function(self, params)
 		ask(self._power, method, "programming: Send Key " .. label)
 		return
 	end
+	-- Mute keys go through the proxy's mute path, which reads the state and
+	-- corrects once: the E65's (5,3) toggles (hardware 2026-12-06).
+	local proxy_cmd = ({ MUTE_ON = "MUTE_ON", MUTE_OFF = "MUTE_OFF", MUTE_TOGGLE = "MUTE_TOGGLE" })[name]
+	if proxy_cmd and type(self._tvproxy) == "table" and type(self._tvproxy.received) == "function" then
+		ask(self._tvproxy, "received", proxy_cmd, {})
+		return
+	end
 	local client = client_of(self, "Send Key")
 	if not client then
 		return

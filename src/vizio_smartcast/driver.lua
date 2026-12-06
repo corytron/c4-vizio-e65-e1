@@ -300,6 +300,9 @@ local KEYED = { input = true, volume = true, mute = true, app = true, inputs = t
 -- to the variables, the rows and the menu probe (vz.rows and
 -- vz.programming leave Power State and POWER to vz.power).
 local function on_poll_change(field, new, old)
+	if type(new) ~= "table" then
+		log.debug("poll: %s %s -> %s", tostring(field), tostring(old), tostring(new))
+	end
 	if field == "power" then
 		ask("power", "observed", new, "poll")
 	else
