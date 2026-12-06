@@ -59,13 +59,13 @@ the room back as it found them.
   refuses to package a release stage that still has one). Each dev package
   has the dev loop, carries the dev key as `common/devkey.lua` and is
   written 0600. Both builds show the 12 actions of v1 (`unzip -p
-  build/vizio_smartcast.c4z driver.xml | grep -c '<action>'` is 12); a dev
+  build/vizio_e65_e1.c4z driver.xml | grep -c '<action>'` is 12); a dev
   build adds only the `Dev Server` property.
   `build/manifest.json` names the build, the commit, `"dev": false` or
   `true`, and each package's checksum and size. Afterwards run
   `tools/build.sh` once more, so that no dev package stays in `build/`.
-- `unzip -l build/vizio_smartcast.c4z` lists `LICENSE` and `NOTICE`
-  (the Apache License 2.0, section 4), and `unzip -p build/vizio_smartcast.c4z
+- `unzip -l build/vizio_e65_e1.c4z` lists `LICENSE` and `NOTICE`
+  (the Apache License 2.0, section 4), and `unzip -p build/vizio_e65_e1.c4z
   www/documentation.html | grep -c '<!-- CHANGELOG -->'` is 0: the
   Documentation tab ends with the changelog rendered in place of its marker
   line.
@@ -105,7 +105,7 @@ the room back as it found them.
 Build the `--dev` package with `tools/build.sh --dev` from the commit under
 test and install it through the Windows session the way `CLAUDE.md`
 (Deploy) describes for a dev build: served by `python3 -I
-tools/serve_install.py build/vizio_smartcast.c4z` (only that file, under a
+tools/serve_install.py build/vizio_e65_e1.c4z` (only that file, under a
 random path, on port 8098 until it was downloaded; never `http.server` over
 `build/` or `build/release/`), briefed with the URL and sha256 it prints,
 recorded afterwards with `python3 tools/deploy.py record ... --no-manifest`
@@ -297,7 +297,7 @@ it), and the release waits.
 - **Versions and tags.** A release is a version `X.Y`, tagged `vX.Y`,
   published as a GitHub release titled `X.Y "<codename>"` with the Release
   workflow's assets: every package of the manifest (today
-  `vizio_smartcast.c4z`), `SHA256SUMS.txt`, `manifest.json` and the
+  `vizio_e65_e1.c4z`), `SHA256SUMS.txt`, `manifest.json` and the
   provenance in two forms ("How a release is cut" below). A later build of
   the same version is cut by running the workflow with that version again:
   it moves the tag and replaces the attached files. When a new version
@@ -403,8 +403,8 @@ workflow opens no issue. After a release exists:
    file's build and the tag's commit; that the tag's commit is on `main`
    (GitHub's compare of the commit with `main`); and that each package's
    provenance attestation verifies with `gh attestation verify <file>
-   --repo corytron/c4-vizio-smartcast --signer-workflow
-   corytron/c4-vizio-smartcast/.github/workflows/release.yml
+   --repo corytron/c4-vizio-e65-e1 --signer-workflow
+   corytron/c4-vizio-e65-e1/.github/workflows/release.yml
    --source-digest <commit> --deny-self-hosted-runners --format json`, its
    certificate naming `refs/heads/main` or `refs/tags/<tag>` and the tag's
    commit, so the Release workflow and nothing else signed it, from that
@@ -450,7 +450,7 @@ workflow opens no issue. After a release exists:
 7. **Check.** `python3 tools/deploy.py status` exits 0 when desired and
    observed agree (3 on drift, 1 on an error), and the `house` environment
    on the
-   [Environments page](https://github.com/corytron/c4-vizio-smartcast/deployments/house)
+   [Environments page](https://github.com/corytron/c4-vizio-e65-e1/deployments/house)
    lists every install, newest first. [`status.md`](status.md) and the
    README point there rather than naming the build.
 

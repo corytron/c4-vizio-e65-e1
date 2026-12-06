@@ -41,15 +41,15 @@ OTHER_KEY = ("fedcba9876543210" * 4).encode("ascii")
 # them, so a change on either side fails a test.
 TEST_FINGERPRINT = "df01bb6110a588f4"
 OTHER_FINGERPRINT = "0fa381c79d8b25f9"
-SHARED_PAYLOAD = b'{"files":{"driver.lua":"return 1"},"tree":"vizio_smartcast","version":"v1"}'
-SHARED_BUNDLE_MAC = "ca6e68e661c1e9d6d48fad06db66e5067c81cc38f1166f63bde2d9acb4a6458e"
+SHARED_PAYLOAD = b'{"files":{"driver.lua":"return 1"},"tree":"vizio_e65_e1","version":"v1"}'
+SHARED_BUNDLE_MAC = "c7b39aedee18c9bb04984052f0b2131f3460b889a89c0a784b36d5d78b26888d"
 DOMAIN = b"c4-vizio-devloop/1\n"
 # The token a server would derive from the key (the "admin-token" MAC of nothing), as the Modern
 # Forms project's server did: anyone holding a dev package could compute it (the Hue project's
 # I-1), so no server may accept it.
 KEY_DERIVED_TOKEN = hmac.new(TEST_KEY, DOMAIN + b"admin-token\n", hashlib.sha256).hexdigest()
 NONCE = "0123456789abcdef0123456789abcdef"
-OWN = "vizio_smartcast"
+OWN = "vizio_e65_e1"
 
 
 def check(key, label, body):
@@ -74,12 +74,12 @@ def make_root(root, second_tree=False):
     devkey.lua in either place, a hidden file, the manual) and a directory that is no driver; with
     `second_tree`, a second driver, vizio_soundbar."""
     files = {
-        "src/vizio_smartcast/driver.lua": "-- tv ‚\n",
-        "src/vizio_smartcast/driver.xml": "<devicedata/>\n",
-        "src/vizio_smartcast/vz/api.lua": "return {}\n",
-        "src/vizio_smartcast/vz/devkey.lua": "return 'nested key file'\n",
-        "src/vizio_smartcast/.scratch.lua": "return 'hidden'\n",
-        "src/vizio_smartcast/www/documentation.html": "<p>manual</p>\n",
+        "src/vizio_e65_e1/driver.lua": "-- tv ‚\n",
+        "src/vizio_e65_e1/driver.xml": "<devicedata/>\n",
+        "src/vizio_e65_e1/vz/api.lua": "return {}\n",
+        "src/vizio_e65_e1/vz/devkey.lua": "return 'nested key file'\n",
+        "src/vizio_e65_e1/.scratch.lua": "return 'hidden'\n",
+        "src/vizio_e65_e1/www/documentation.html": "<p>manual</p>\n",
         "src/common/log.lua": "return {}\n",
         "src/common/devkey.lua": "return '%s'\n" % OTHER_KEY.decode(),
         "src/notes/readme.lua": "-- no driver.xml: no tree\n",
@@ -152,23 +152,23 @@ class KeyFileTest(unittest.TestCase):
 
     def test_default_path_is_outside_the_repository(self):
         self.assertEqual("/k/devkey", devserver.default_key_file({"C4_VZ_DEVKEY_FILE": "/k/devkey", "HOME": "/h"}))
-        self.assertEqual("/x/c4-vizio-smartcast/devkey", devserver.default_key_file({"XDG_CONFIG_HOME": "/x"}))
+        self.assertEqual("/x/c4-vizio-e65-e1/devkey", devserver.default_key_file({"XDG_CONFIG_HOME": "/x"}))
         home = os.path.expanduser("~")
         self.assertEqual(
-            os.path.join(home, ".config", "c4-vizio-smartcast", "devkey"),
+            os.path.join(home, ".config", "c4-vizio-e65-e1", "devkey"),
             devserver.default_key_file({"XDG_CONFIG_HOME": "relative/ignored"}),
         )
-        self.assertEqual(os.path.join(home, ".config", "c4-vizio-smartcast", "devkey"), devserver.default_key_file({}))
+        self.assertEqual(os.path.join(home, ".config", "c4-vizio-e65-e1", "devkey"), devserver.default_key_file({}))
         # The sibling projects' variables name their keys: no override here.
         siblings = ("C4_HUE_DEVKEY_FILE", "C4_MF_DEVKEY_FILE", "C4_AW" + "OL_DEVKEY_FILE", "C4_" + "ATV_DEVKEY_FILE")
         for variable in siblings:
             self.assertEqual(
-                os.path.join(home, ".config", "c4-vizio-smartcast", "devkey"),
+                os.path.join(home, ".config", "c4-vizio-e65-e1", "devkey"),
                 devserver.default_key_file({variable: "/other/devkey"}),
             )
 
     def test_first_use_creates_a_0600_key_in_a_0700_directory(self):
-        path = os.path.join(self.dir, "c4-vizio-smartcast", "devkey")
+        path = os.path.join(self.dir, "c4-vizio-e65-e1", "devkey")
         key, created = devserver.ensure_key(path)
         self.assertTrue(created)
         self.assertRegex(key.decode("ascii"), r"^[0-9a-f]{64}$")
@@ -687,7 +687,7 @@ class ServerTest(unittest.TestCase):
         for path in ("/manifest", "/bundle", "/file?path=driver.lua"):
             status, _, body = other.request("GET", path)
             self.assertEqual(400, status, path)
-            self.assertIn("vizio_smartcast or vizio_soundbar", json.loads(body)["error"])
+            self.assertIn("vizio_e65_e1 or vizio_soundbar", json.loads(body)["error"])
         _, _, body = other.request("GET", "/bundle?tree=vizio_soundbar")
         payload = json.loads(check(TEST_KEY, "bundle", body))
         self.assertEqual("vizio_soundbar", payload["tree"])
@@ -825,8 +825,8 @@ class ServerTest(unittest.TestCase):
         summary = [line for line in self.live.lines if "REPORT refused" in line][0]
         for part in (
             "dev=15",
-            "tree=vizio_smartcast",
-            "refused=vizio_smartcast@0123456789ab",
+            "tree=vizio_e65_e1",
+            "refused=vizio_e65_e1@0123456789ab",
             "fwd=vizio_soundbar:fedcba987654",
         ):
             self.assertIn(part, summary)
@@ -978,7 +978,7 @@ class DevctlTest(unittest.TestCase):
         self.assertEqual((0, "3\n", ""), self.devctl("reload"))
         code, out, _ = self.devctl("pin")
         self.assertEqual(0, code)
-        self.assertRegex(out, r"^pinned vizio_smartcast +[0-9a-f]{12}\n$")
+        self.assertRegex(out, r"^pinned vizio_e65_e1 +[0-9a-f]{12}\n$")
         self.assertEqual((0, "serving the live tree\n", ""), self.devctl("unpin"))
         code, _, err = self.devctl("pin", "--tree", "nothing")
         self.assertEqual(1, code)
@@ -1003,7 +1003,7 @@ class DevctlTest(unittest.TestCase):
 
     def test_status_shows_every_tree_and_the_polling_device(self):
         out = self.devctl("status")[1]
-        self.assertIn("tree vizio_smartcast\n  running              -  (no device has reported this tree yet)\n", out)
+        self.assertIn("tree vizio_e65_e1\n  running              -  (no device has reported this tree yet)\n", out)
         self.assertIn("device                 none has reported yet\n", out)
         local = self.live.status()["trees"][OWN]["local_version"]
         self.live.request(
@@ -1014,7 +1014,7 @@ class DevctlTest(unittest.TestCase):
         out = self.devctl("status")[1]
         self.assertIn("  running              %s  (matches local)\n" % local[:12], out)
         self.assertIn("  local                %s\n" % local[:12], out)
-        self.assertIn("device                 15 (vizio_smartcast)\n", out)
+        self.assertIn("device                 15 (vizio_e65_e1)\n", out)
         self.assertIn("last_event             reload\n", out)
         self.assertIn("  Debug Mode = Off\n", out)
         self.live.request("POST", "/report", {"event": "heartbeat", "tree": OWN, "version": "0" * 40, "device_id": 16})

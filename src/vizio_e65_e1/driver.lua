@@ -1,4 +1,4 @@
--- VIZIO SmartCast TV driver (#2, docs/v1-design.md): the wiring of the
+-- VIZIO E65-E1 driver (#2, docs/v1-design.md): the wiring of the
 -- vz.* modules into Director's entry points. Each module owns its part of
 -- the contract (its header says which) and takes every collaborator through
 -- its ctx; this file builds them in the order the module owners asked for,
@@ -61,7 +61,7 @@ local programming_mod = require("vz.programming")
 local actions_mod = require("vz.actions")
 
 -- Prefix of every line this driver logs.
-local LOG_PREFIX = "VIZIO SmartCast TV"
+local LOG_PREFIX = "VIZIO E65-E1"
 log.set_prefix(LOG_PREFIX)
 
 -- What kind of build this is: tools/build.sh writes common/build_kind.lua

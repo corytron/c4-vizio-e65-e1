@@ -217,7 +217,7 @@ describe("vz.actions", function()
 		end)
 
 		it("of driver.xml matches it too, once it declares <actions>", function()
-			local xml = read_file("src/vizio_smartcast/driver.xml")
+			local xml = read_file("src/vizio_e65_e1/driver.xml")
 			if not (xml and xml:find("<actions>", 1, true)) then
 				return
 			end

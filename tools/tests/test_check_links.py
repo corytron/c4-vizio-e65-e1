@@ -25,7 +25,7 @@ import changelog  # noqa: E402
 import check_links  # noqa: E402
 
 SCRIPT = os.path.join(TOOLS, "check_links.py")
-GITHUB = "https://github.com/corytron/c4-vizio-smartcast"
+GITHUB = "https://github.com/corytron/c4-vizio-e65-e1"
 
 
 def text_of(*rows):
@@ -168,7 +168,7 @@ class RelativeLinkTest(TreeCase):
                 # other repositories: never a local path.
                 "[the Hue project](https://github.com/corytron/c4-hue-driver/blob/main/docs/keypad-design.md)",
                 "and bare: https://github.com/corytron/c4-modernforms-driver/blob/main/tools/build.sh or",
-                "https://github.com/corytron/c4-vizio-smartcast-fork/blob/main/gone.md",
+                "https://github.com/corytron/c4-vizio-e65-e1-fork/blob/main/gone.md",
             ),
         )
         report = self.report()
@@ -432,7 +432,7 @@ class GitHubLinkTest(TreeCase):
             text_of(
                 "[blob](%s/blob/main/docs/a.md) [tree](%s/tree/main/docs) [root](%s/tree/main)" % ((GITHUB,) * 3),
                 "[anchor](%s/blob/main/docs/a.md#section) [raw](%s/raw/main/docs/a.md)" % (GITHUB, GITHUB),
-                "[any case](https://GitHub.com/Corytron/C4-Vizio-SmartCast/blob/main/docs/a.md)",
+                "[any case](https://GitHub.com/Corytron/C4-Vizio-E65-E1/blob/main/docs/a.md)",
                 "[gone](%s/blob/main/docs/gone.md) [bad anchor](%s/blob/main/docs/a.md#nowhere)" % (GITHUB, GITHUB),
                 "An autolink <%s/blob/main/docs/auto.md>, a bare %s/blob/main/docs/bare.md." % (GITHUB, GITHUB),
                 "`%s/blob/main/docs/in-code.md`" % GITHUB,

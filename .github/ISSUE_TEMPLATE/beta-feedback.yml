@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: Prerelease version
-      description: The version the prerelease's page names (its tag without the v), and the **Driver Version** of the VIZIO SmartCast TV device.
+      description: The version the prerelease's page names (its tag without the v), and the **Driver Version** of the VIZIO E65-E1 device.
       placeholder: "1.0-beta.1, Driver Version 57"
     validations:
       required: true

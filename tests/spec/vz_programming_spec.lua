@@ -319,7 +319,7 @@ describe("vz.programming", function()
 		end)
 
 		it("of driver.xml matches them too, once it declares them", function()
-			local xml = read_file("src/vizio_smartcast/driver.xml")
+			local xml = read_file("src/vizio_e65_e1/driver.xml")
 			if not (xml and block(xml, "commands") and block(xml, "events") and block(xml, "conditionals")) then
 				return
 			end

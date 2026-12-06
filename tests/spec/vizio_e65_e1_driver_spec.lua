@@ -1,4 +1,4 @@
--- The VIZIO SmartCast TV driver's frame (#2, docs/v1-design.md sections 2
+-- The VIZIO E65-E1 driver's frame (#2, docs/v1-design.md sections 2
 -- to 5): its driver.xml, the rows the scaffold gave it (Driver Version, Debug
 -- Mode, the development-only Dev Server), the build kind (the Hue project's
 -- I-4 to I-6) and the dev loop's hook, which has the Modern Forms fan
@@ -14,9 +14,10 @@
 local fake = require("helpers.fake_c4")
 local log = require("common.log")
 
-local DRIVER = "vizio_smartcast"
-local NAME = "VIZIO SmartCast TV"
-local PREFIX = "VIZIO SmartCast TV"
+local DRIVER = "vizio_e65_e1"
+local NAME = "VIZIO E65-E1"
+local PREFIX = "VIZIO E65-E1"
+local PREFIX_PAT = (string.gsub(PREFIX, "%-", "%%-")) -- the name has a "-", magic in patterns
 -- tools/devserver.py on the development VM (placeholder address, the
 -- project's dev-server port), and a second one.
 local DEV_SERVER = "192.0.2.7:8084"
@@ -110,7 +111,7 @@ local function with_print(fn)
 	return printed
 end
 
-describe("VIZIO SmartCast TV driver", function()
+describe("VIZIO E65-E1 driver", function()
 	before_each(quiet)
 	after_each(function()
 		log.set_debug(false)
@@ -124,7 +125,7 @@ describe("VIZIO SmartCast TV driver", function()
 		it("is a protocol driver for the tv proxy on 5001, for ever, with 3.3.0 as its minimum OS", function()
 			assert.equal(NAME, field(bare, "name"))
 			assert.equal("VIZIO", field(bare, "manufacturer"))
-			assert.equal("SmartCast TV", field(bare, "model"))
+			assert.equal("E65-E1", field(bare, "model"))
 			assert.equal("corytron (community)", field(bare, "creator"))
 			assert.equal("ip", field(bare, "controlmethod"))
 			assert.is_nil(field(bare, "combo"), "no longer the scaffold's combo driver")
@@ -179,8 +180,8 @@ describe("VIZIO SmartCast TV driver", function()
 			assert.truthy(bare:find("<capabilities>", 1, true))
 			assert.truthy(bare:find("<has_discrete_input_select>True</has_discrete_input_select>", 1, true))
 			assert.truthy(bare:find("navigator_display_option", 1, true), "the icon set")
-			assert.equal("icons/devices_sm/vizio_smartcast_16.png", bare:match("<small[^>]*>(.-)</small>"))
-			assert.equal("icons/devices_lg/vizio_smartcast_32.png", bare:match("<large[^>]*>(.-)</large>"))
+			assert.equal("icons/devices_sm/vizio_e65_e1_16.png", bare:match("<small[^>]*>(.-)</small>"))
+			assert.equal("icons/devices_lg/vizio_e65_e1_32.png", bare:match("<large[^>]*>(.-)</large>"))
 		end)
 
 		it("declares the rows of section 3 in its order, Dev Server last in development builds only", function()
@@ -402,7 +403,7 @@ describe("VIZIO SmartCast TV driver", function()
 				local lines = capture_log()
 				assert.has_no.errors(function() env.OnDriverInit("DIT_ADDING") end)
 				assert.equal(1, #lines)
-				assert.truthy(lines[1]:find("^%[WARN%] " .. PREFIX .. ": C4:AllowExecute%(false%) failed: .*not here"),
+				assert.truthy(lines[1]:find("^%[WARN%] " .. PREFIX_PAT .. ": C4:AllowExecute%(false%) failed: .*not here"),
 					lines[1])
 			end)
 		end)
@@ -528,7 +529,7 @@ describe("VIZIO SmartCast TV driver", function()
 				end)
 			end)
 			assert.equal(1, #printed)
-			assert.truthy(printed[1]:find("^%[ERROR%] " .. PREFIX .. ": common%.devloop failed to load: .*boom"),
+			assert.truthy(printed[1]:find("^%[ERROR%] " .. PREFIX_PAT .. ": common%.devloop failed to load: .*boom"),
 				printed[1])
 		end)
 

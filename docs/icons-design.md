@@ -42,16 +42,16 @@ one, this file wins for this driver.
 
 ## 2. What the package needs
 
-Every path is inside the `.c4z` (the package is `vizio_smartcast.c4z`) and,
-in the repository, under `src/vizio_smartcast/`. `image_source="c4z"` makes
+Every path is inside the `.c4z` (the package is `vizio_e65_e1.c4z`) and,
+in the repository, under `src/vizio_e65_e1/`. `image_source="c4z"` makes
 a path relative to the package's `www/` folder (FUND 19), and
-`controller://driver/vizio_smartcast/` is that folder too (UIB 104). All
+`controller://driver/vizio_e65_e1/` is that folder too (UIB 104). All
 names are lower case.
 
 | Size | Purpose | File in the package | Referenced by |
 | --- | --- | --- | --- |
-| 16x16 | Composer: the System Design tree, the Items pane | `www/icons/devices_sm/vizio_smartcast_16.png` | `<small image_source="c4z">` and the proxy's `small_image` |
-| 32x32 | Composer: the List View | `www/icons/devices_lg/vizio_smartcast_32.png` | `<large image_source="c4z">` and the proxy's `large_image` |
+| 16x16 | Composer: the System Design tree, the Items pane | `www/icons/devices_sm/vizio_e65_e1_16.png` | `<small image_source="c4z">` and the proxy's `small_image` |
+| 32x32 | Composer: the List View | `www/icons/devices_lg/vizio_e65_e1_32.png` | `<large image_source="c4z">` and the proxy's `large_image` |
 | 70x70 | Navigator, smallest | `www/icons/device/experience_70.png` | `navigator_display_option` / `display_icons` on binding 5001 |
 | 90x90 | Navigator | `www/icons/device/experience_90.png` | as above |
 | 300x300 | Navigator; the app's Watch list draws about this size | `www/icons/device/experience_300.png` | as above |
@@ -70,15 +70,15 @@ undocumented `smimagepath` and `lgimagepath` attributes.
 **1. In the header**, right after `<version>`:
 
 ```xml
-<small image_source="c4z">icons/devices_sm/vizio_smartcast_16.png</small>
-<large image_source="c4z">icons/devices_lg/vizio_smartcast_32.png</large>
+<small image_source="c4z">icons/devices_sm/vizio_e65_e1_16.png</small>
+<large image_source="c4z">icons/devices_lg/vizio_e65_e1_32.png</large>
 ```
 
 **2. On the proxy** of [`v1-design.md`](v1-design.md) §2 (binding 5001,
-name "VIZIO SmartCast TV"), three attributes more:
+name "VIZIO E65-E1"), three attributes more:
 
 ```xml
-<proxy proxybindingid="5001" primary="True" name="VIZIO SmartCast TV" image_source="c4z" small_image="icons/devices_sm/vizio_smartcast_16.png" large_image="icons/devices_lg/vizio_smartcast_32.png">tv</proxy>
+<proxy proxybindingid="5001" primary="True" name="VIZIO E65-E1" image_source="c4z" small_image="icons/devices_sm/vizio_e65_e1_16.png" large_image="icons/devices_lg/vizio_e65_e1_32.png">tv</proxy>
 ```
 
 **3. Inside `<capabilities>`**, in the first build (I2):
@@ -86,11 +86,11 @@ name "VIZIO SmartCast TV"), three attributes more:
 ```xml
 <navigator_display_option proxybindingid="5001">
 	<display_icons>
-		<Icon width="70" height="70">controller://driver/vizio_smartcast/icons/device/experience_70.png</Icon>
-		<Icon width="90" height="90">controller://driver/vizio_smartcast/icons/device/experience_90.png</Icon>
-		<Icon width="300" height="300">controller://driver/vizio_smartcast/icons/device/experience_300.png</Icon>
-		<Icon width="512" height="512">controller://driver/vizio_smartcast/icons/device/experience_512.png</Icon>
-		<Icon width="1024" height="1024">controller://driver/vizio_smartcast/icons/device/experience_1024.png</Icon>
+		<Icon width="70" height="70">controller://driver/vizio_e65_e1/icons/device/experience_70.png</Icon>
+		<Icon width="90" height="90">controller://driver/vizio_e65_e1/icons/device/experience_90.png</Icon>
+		<Icon width="300" height="300">controller://driver/vizio_e65_e1/icons/device/experience_300.png</Icon>
+		<Icon width="512" height="512">controller://driver/vizio_e65_e1/icons/device/experience_512.png</Icon>
+		<Icon width="1024" height="1024">controller://driver/vizio_e65_e1/icons/device/experience_1024.png</Icon>
 	</display_icons>
 </navigator_display_option>
 ```
@@ -260,8 +260,8 @@ fully opaque pixels.
 
 | File | Art (opaque box) | Rows | Opaque | Mean colour | Mean: white, #f0f0f0, dark | Lit parts, dark | Flat | Soft below | Bytes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `vizio_smartcast_16.png` | 14 x 11 | 2 to 12 | 46.9 % | (70, 79, 89) | 8.28, 7.27, 2.01 | 3.26 | — | 3.12 % | 558 |
-| `vizio_smartcast_32.png` | 30 x 22 | 4 to 25 | 49.9 % | (64, 74, 85) | 9.07, 7.96, 1.84 | 3.34 | — | 1.46 % | 1231 |
+| `vizio_e65_e1_16.png` | 14 x 11 | 2 to 12 | 46.9 % | (70, 79, 89) | 8.28, 7.27, 2.01 | 3.26 | — | 3.12 % | 558 |
+| `vizio_e65_e1_32.png` | 30 x 22 | 4 to 25 | 49.9 % | (64, 74, 85) | 9.07, 7.96, 1.84 | 3.34 | — | 1.46 % | 1231 |
 | `experience_70.png` | 65 px, 92.9 % | 9 to 54 | 47.5 % | (61, 71, 82) | 9.43, 8.27, 1.77 | 3.18 | — | 1.39 % | 3546 |
 | `experience_90.png` | 85 px, 94.4 % | 12 to 70 | 48.0 % | (61, 72, 83) | 9.38, 8.23, 1.78 | 3.37 | — | 1.15 % | 4645 |
 | `experience_300.png` | 286 px, 95.3 % | 39 to 238 | 49.7 % | (60, 70, 82) | 9.55, 8.38, 1.74 | 3.34 | 67 % | 0.64 % | 19600 |
@@ -347,7 +347,7 @@ contract touches is met.
 | **T62** 16 and 32 px icons in the `.c4z` under `www/`, `image_source="c4z"`, on the header and the proxy, in the first build ever installed | Met: §2 and §3 declare both in the header and on the proxy, PNG with a 96 DPI `pHYs` chunk (§5.1), in the first build (I2). |
 | **T37** the Navigator set, `navigator_display_option` with `display_icons` in 70, 90, 300, 512 and 1024 px, declared in the first build | Met: §2 and §3, each file rendered at its own size in the template's box with a soft shadow (§4.5, §5.3), addressed by the package's exact file name. |
 | **T63** simplified art of the device, not a photo, no added text or logo; OS 4's 1024 px vector | Met in subject and function: the TV's own recognisable shape (a slim-bezel panel on two splayed feet) in dark device colours, simplified into facets, made from numbers and not a photo (§4.4), centred, with a soft shadow, and with no text or logo (I6). The OS 4 vector is not shipped (I7). **Departure** for the style, below. |
-| **T51** the proxy's `name` is the device's default name | Not touched: "VIZIO SmartCast TV" ([`v1-design.md`](v1-design.md) §2). |
+| **T51** the proxy's `name` is the device's default name | Not touched: "VIZIO E65-E1" ([`v1-design.md`](v1-design.md) §2). |
 
 **Departure (for `c4-av-guidelines.md` §7): the icon's style is not
 Control4's.** Snap One asks for icons in Control4's look, smooth vector

@@ -10,7 +10,7 @@
 # updates come at once. The trigger is pull_request, never
 # pull_request_target: the job needs no secret beyond the workflow's own
 # token, and GitHub grants a Dependabot-triggered run the permissions below.
-# The job runs only in corytron/c4-vizio-smartcast; the guard must name this
+# The job runs only in corytron/c4-vizio-e65-e1; the guard must name this
 # repository, or the job is skipped without a word.
 # Ported from corytron/c4-appletv-companion@8d4845c .github/workflows/dependabot-auto-merge.yml.
 name: Dependabot auto-merge
@@ -29,7 +29,7 @@ jobs:
   enable:
     name: Enable auto-merge for action-pin updates
     # The pull request's author, not the actor (which a re-run would change).
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'corytron/c4-vizio-smartcast'
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'corytron/c4-vizio-e65-e1'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

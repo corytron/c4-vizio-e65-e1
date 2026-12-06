@@ -1,9 +1,9 @@
 -- Ported from corytron/c4-appletv-companion@8d4845c .busted, with this
--- project's driver directory on the search path (src/vizio_smartcast/, so
+-- project's driver directory on the search path (src/vizio_e65_e1/, so
 -- its vz.* modules load as they do in the package).
 return {
 	_all = {
-		lpath = "src/?.lua;src/vizio_smartcast/?.lua;tests/?.lua",
+		lpath = "src/?.lua;src/vizio_e65_e1/?.lua;tests/?.lua",
 	},
 	default = {
 		ROOT = { "tests/spec" },

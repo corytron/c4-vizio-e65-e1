@@ -23,7 +23,7 @@
 -- Environment (tools/e2e_tv.sh): E2E_READY the fake's ready file, E2E_TRACE
 -- non-empty to print every transfer, datagram and control call.
 
-package.path = "tests/?.lua;src/?.lua;src/vizio_smartcast/?.lua;" .. package.path
+package.path = "tests/?.lua;src/?.lua;src/vizio_e65_e1/?.lua;" .. package.path
 
 local real_net = require("helpers.real_net")
 

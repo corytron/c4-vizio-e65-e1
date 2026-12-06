@@ -2,7 +2,7 @@
 
 Status: contract, 2026-12-05, issue #2, branch `feature/v1-2`. This is the one text the second build wave works from. It rests on [`research/01-smartcast-api.md`](research/01-smartcast-api.md) (R01), [`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md) (R02), [`research/03-commercial-drivers.md`](research/03-commercial-drivers.md) (R03), [`edge-cases-tv.md`](edge-cases-tv.md) (ET), [`edge-cases-control4.md`](edge-cases-control4.md) (EC4), [`c4-av-guidelines.md`](c4-av-guidelines.md) (T1 to T104) and [`smartcast-client-design.md`](smartcast-client-design.md) (the first wave's modules). Where this file differs from them, this file wins.
 
-**The goal** (owner, 2026-12-05): the best VIZIO SmartCast driver ever made, fully compliant with Control4's TV best practices, exposing every function and remote option the TV's local HTTPS API offers, free and open source.
+**The goal** (owner, 2026-12-05): the best VIZIO E65-E1 driver ever made, fully compliant with Control4's TV best practices, exposing every function and remote option the TV's local HTTPS API offers, free and open source.
 
 ## 1. Decisions
 
@@ -36,10 +36,10 @@ The owner was away while this was written ("don't ask me to do anything"). Each 
 
 ## 2. The frame (`driver.xml`, coordinator)
 
-- `<proxies>`: `tv`, binding 5001, `proxybindingid` 5001, name "VIZIO SmartCast TV". `<capabilities>` per R02 §5.1: `can_switch` (discrete input), `has_discrete_input_select` True, `has_audio` True, `has_discrete_volume_control` True, `has_volume_control` True, `has_discrete_mute_control` True, `has_toggle_mute_control` True, `has_channels` False, `has_tuner` False, `requires_channel_after_input` False, the icon set (`navigator_display_option`).
+- `<proxies>`: `tv`, binding 5001, `proxybindingid` 5001, name "VIZIO E65-E1". `<capabilities>` per R02 §5.1: `can_switch` (discrete input), `has_discrete_input_select` True, `has_audio` True, `has_discrete_volume_control` True, `has_volume_control` True, `has_discrete_mute_control` True, `has_toggle_mute_control` True, `has_channels` False, `has_tuner` False, `requires_channel_after_input` False, the icon set (`navigator_display_option`).
 - Connections (R02 §6.1): 5001 `TV`; video in 1000–1003 HDMI 1–4 (`HDMI`), 1004 Component (`COMPONENT`, `COMPOSITE`); audio in 3000–3003 HDMI 1–4 (`HDMI`), 3004 Component audio (`STEREO`); audio out 4000 Optical (`DIGITAL_OPTICAL`, first), 4001 HDMI ARC (`HDMI`), 4002 Analog (`STEREO`); 7000 room (`VIDEO_SELECTION`, `AUDIO_SELECTION`, `AUDIO_VOLUME`).
 - Input map (fixed, in `vz/inputs.lua`): 1000/3000 → `hdmi1`, 1001/3001 → `hdmi2`, 1002/3002 → `hdmi3`, 1003/3003 → `hdmi4`, 1004/3004 → `comp`. A TV that reports other CNAMEs (a 3-HDMI model) has the missing ones refused with a trace.
-- Minimum OS 3.3.0; `<driver>` creator "corytron (community)"; manufacturer VIZIO; model "SmartCast TV"; control `lua_gen`; no `<replaces>`.
+- Minimum OS 3.3.0; `<driver>` creator "corytron (community)"; manufacturer VIZIO; model "E65-E1"; control `lua_gen`; no `<replaces>`.
 
 ## 3. Properties (exact names; rows in this order)
 
@@ -92,7 +92,7 @@ Find TV · Pair TV · Enter PIN (parameter `PIN`, 4 digits) · Cancel Pairing ·
 | W3 | `vz/pairing.lua`, `vz/store.lua`, `vz/address.lua` + specs: the pairing flow (D5), the encrypted token store (D4), the address property and follow glue over P4's `vz.identity`/`vz.discovery` (D2, D3), identity before the token |
 | W4 | `vz/rows.lua`, `vz/programming.lua`, `vz/actions.lua` + specs: properties §3 (except those owned elsewhere), events, variables, conditionals and commands §5, the actions §4 dispatching to the owners' APIs |
 | W5 | `docs/documentation.md` (the Documentation tab's source; check how `tools/build.sh` finds it), `docs/composer-checklist.md`, `README.md`'s feature section: owner and dealer facing, with the Eco/Quick Start, ARC and pairing set-up explained |
-| W6 | icons: `tools/icons/` and `src/vizio_smartcast/www/icons/`, in the owner's crisp low-poly style |
+| W6 | icons: `tools/icons/` and `src/vizio_e65_e1/www/icons/`, in the owner's crisp low-poly style |
 | W7 | `tools/e2e_tv.sh`, `tests/e2e/` and the harness that runs the built driver's Lua against `tools/fakevizio.py` |
 | coordinator | `driver.xml`, `driver.lua` (the wiring: `ReceivedFromProxy`, `ExecuteCommand`, `OnPropertyChanged`, `TestCondition`, `ReceivedFromNetwork`, init and destroy), `tools/build.sh`, `CLAUDE.md`, `CHANGELOG.md`, `docs/README.md`, `docs/status.md` |
 
@@ -110,7 +110,7 @@ R01 §13 is the ordered list. It covers pairing; `power_mode` against a lit pane
 
 ## 9. Control4 guidelines
 
-Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.md`](c4-av-guidelines.md) (T1 to T104), as the code stands, with the module or file that does it and the check (ET's V, EC4's K, R02's X, R01 §13, or a step of [`composer-checklist.md`](composer-checklist.md)) that still has to confirm it on hardware. "Departure D*n*" is the checklist's section 7 (D1 to D6, its own numbers); "v1 D*n*" is a decision of section 1 above. **Meets** = built as the row asks; **Designed, pending** = built, and a check may change it; **Partial** and **Gap** say what is missing; nothing here is verified on hardware yet. Module paths are under `src/vizio_smartcast/` unless they start with `src/`, `tools/` or `docs/`. The checklist's own Status column moves to these values with its evidence, as its section 6 says.
+Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.md`](c4-av-guidelines.md) (T1 to T104), as the code stands, with the module or file that does it and the check (ET's V, EC4's K, R02's X, R01 §13, or a step of [`composer-checklist.md`](composer-checklist.md)) that still has to confirm it on hardware. "Departure D*n*" is the checklist's section 7 (D1 to D6, its own numbers); "v1 D*n*" is a decision of section 1 above. **Meets** = built as the row asks; **Designed, pending** = built, and a check may change it; **Partial** and **Gap** say what is missing; nothing here is verified on hardware yet. Module paths are under `src/vizio_e65_e1/` unless they start with `src/`, `tools/` or `docs/`. The checklist's own Status column moves to these values with its evidence, as its section 6 says.
 
 | Row | How v1 meets it | Where | Waits on |
 | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.m
 | T48 | None declared. | `driver.xml` | — |
 | T49 | **Meets**: every input and output is static XML. | `driver.xml` | — |
 | T50 | **Meets**: name, manufacturer, model, creator, copyright, created, modified and version; `<version>` stamped with the commit count by `tools/build.sh`, `<modified>` by the packager. | `driver.xml`, `tools/build.sh` | — |
-| T51 | **Meets**: the proxy's name "VIZIO SmartCast TV". | `driver.xml` | — |
+| T51 | **Meets**: the proxy's name "VIZIO E65-E1". | `driver.xml` | — |
 | T52 | **Partial**: `controlmethod` `ip`, `driver` DriverWorks, `control` `lua_gen` (the checklist's section 4.2, item 5); `composer_categories` (Audio/Video, R02 §2) is not declared in `driver.xml` on 2026-12-06. | `driver.xml` | — |
 | T53 | **Meets**: every row read-only except TV Address, Find And Follow Address, Input Switch Delay (s), Power On Delay (s) and Debug Mode, each of which has a tooltip. | `driver.xml`, `vz/rows.lua` | — |
 | T54 | **Partial**: Driver Version shows the build (`<build>-dev` on a development build) and the OS version goes into Diagnostics, but no row warns on a controller older than 3.3.0; what `<minimum_os_version>` does on a manual install is undocumented. | `driver.lua`, `vz/actions.lua` | — |

@@ -47,7 +47,7 @@ mechanics below do not depend on it.
 
 The packages are named in one place: the directories `src/<name>/` that
 hold a `driver.xml`, sorted by name. Today there is one,
-`vizio_smartcast`; a second driver would be a second such directory, and
+`vizio_e65_e1`; a second driver would be a second such directory, and
 nothing below would change.
 
 - `tools/build.sh` builds exactly those.

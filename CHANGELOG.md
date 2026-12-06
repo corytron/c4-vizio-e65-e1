@@ -1,7 +1,7 @@
 # Changelog
 
-Every release of the VIZIO SmartCast TV driver for Control4
-(`vizio_smartcast.c4z`), newest first, with what changed since the release
+Every release of the VIZIO E65-E1 driver for Control4
+(`vizio_e65_e1.c4z`), newest first, with what changed since the release
 before it, written for the people who install and use it. A version X.Y is
 the GitHub release tagged `vX.Y` and has its own name, which every build of
 it keeps; the release notes say what the name means. A version can be
@@ -15,12 +15,12 @@ listed; what a prerelease brought is in the release that follows it.
 ## Unreleased
 
 ### Added
-- **A Control4 TV for VIZIO SmartCast TVs**: the driver
-  `vizio_smartcast.c4z`, listed in Composer as **VIZIO SmartCast TV**, takes
+- **A Control4 TV for the VIZIO E65-E1**: the driver
+  `vizio_e65_e1.c4z`, listed in Composer as **VIZIO E65-E1**, takes
   Control4's `tv` proxy, so the TV goes into rooms, Navigators and
   programming like Control4's own TV drivers. It talks only to the TV, over
   the TV's own HTTPS interface on the local network: no internet, no cloud
-  or VIZIO account, no IR and no HDMI-CEC. Control4 OS 3.3.0 or newer (#2).
+  or VIZIO account, no IR and no HDMI-CEC. Control4 OS 3.3.0 or newer. Made and tested for the E65-E1 only (#2, #9).
 - **Inputs** HDMI 1 to HDMI 4 and Component, each its own discrete input
   chosen by Control4's routing and read back from the TV;
   `Input Switch Delay (s)` sets how long after a power-on the input is set

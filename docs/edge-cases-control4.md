@@ -1,4 +1,4 @@
-# Control4-side edge cases: the VIZIO SmartCast driver
+# Control4-side edge cases: the VIZIO E65-E1 driver
 
 > **Research for the v1 contract, 2026-12-05. Read-only desk research:** no
 > packet was sent to any device and nothing in the owner's project was
@@ -332,7 +332,7 @@ Fixed by the first device of the real driver anywhere (a dev-loop scratch
 device included, AWOL's V55 rule: measure the frame with probe drivers
 first):
 
-1. The file name `vizio_smartcast.c4z` and the proxy `tv` with its binding
+1. The file name `vizio_e65_e1.c4z` and the proxy `tv` with its binding
    [F4].
 2. Every connection's id and definition: the room connection 7000 [F14];
    the video inputs (proposal: 1000 to 1003 HDMI 1 to 4, 1004 component);

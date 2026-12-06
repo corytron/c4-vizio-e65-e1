@@ -20,8 +20,8 @@
 local fake = require("helpers.fake_c4")
 local log = require("common.log")
 
-local DRIVER = "vizio_smartcast"
-local NAME = "VIZIO SmartCast TV"
+local DRIVER = "vizio_e65_e1"
+local NAME = "VIZIO E65-E1"
 
 -- A light_v2 device and a TV device this project does not ship, as Composer
 -- would read them from their driver.xml.
@@ -240,7 +240,7 @@ describe("fake C4 harness", function()
 			assert.equal(c4, rawget(_G, "C4"))
 			assert.equal(env.Properties, rawget(_G, "Properties"))
 			assert.equal(2101, c4:GetDeviceID())
-			assert.equal("vizio_smartcast.c4z", c4:GetDriverFileName())
+			assert.equal("vizio_e65_e1.c4z", c4:GetDriverFileName())
 			assert.is_function(env.OnDriverLateInit)
 			assert.is_nil(rawget(_G, "OnDriverLateInit"), "the driver's globals stay in its env")
 		end)
@@ -267,13 +267,13 @@ describe("fake C4 harness", function()
 			assert.equal(7, c4:RoomGetId())
 			assert.equal(NAME, c4:GetDeviceDisplayName())
 			local own = fake.project.devices[15]
-			assert.same({ NAME, 7, "vizio_smartcast.c4z", NAME }, { own.name, own.room_id, own.c4i, own.driver_name })
+			assert.same({ NAME, 7, "vizio_e65_e1.c4z", NAME }, { own.name, own.room_id, own.c4i, own.driver_name })
 			assert.same({ 15 }, protocols())
 			assert.same({ 15, TV_PROXY }, keys(fake.project.devices), "the TV driver brings its tv proxy")
 			assert.same({ name = NAME, room_id = 7, c4i = "tv.c4i", protocol_id = 15, driver_name = NAME },
 				fake.project.devices[TV_PROXY])
 			assert.same({ [TV_PROXY] = NAME }, c4:GetBoundConsumerDevices(15, 5001))
-			assert.equal("vizio_smartcast.c4z", c4:GetDriverFileName())
+			assert.equal("vizio_e65_e1.c4z", c4:GetDriverFileName())
 		end)
 
 		it("gives a combo driver, whose proxy is the driver itself, no proxy device", function()
@@ -319,7 +319,7 @@ describe("fake C4 harness", function()
 			assert.same({ 15, 2001, TV_PROXY, TV_PROXY + 1 }, keys(fake.project.devices),
 				"the consumer's placeholder at 15 is gone; its tv proxy follows the provider's")
 			assert.same({ TV_PROXY, TV_PROXY + 1 }, { fake.proxy_id(provider), fake.proxy_id(consumer) })
-			assert.equal("vizio_smartcast.c4z", fake.project.devices[15].c4i)
+			assert.equal("vizio_e65_e1.c4z", fake.project.devices[15].c4i)
 			assert.equal(NAME, provider.C4:GetDeviceDisplayName(2001))
 			assert.equal(2001, consumer.C4:GetDeviceID())
 		end)
@@ -327,7 +327,7 @@ describe("fake C4 harness", function()
 		it("keeps the entry AddDevice made when pair reuses its id", function()
 			local consumer = fake.load_driver(DRIVER, {}, { device_id = 2001 })
 			local provider = fake.load_driver(DRIVER, {})
-			provider.C4:AddDevice("vizio_smartcast.c4z", 7, "Second TV", function() end)
+			provider.C4:AddDevice("vizio_e65_e1.c4z", 7, "Second TV", function() end)
 			fake.pair(provider, consumer, { consumer_id = 2001 })
 			assert.same({ 15, 2001 }, protocols())
 			assert.equal("Second TV", consumer.C4:GetDeviceDisplayName())
@@ -509,7 +509,7 @@ describe("fake C4 harness", function()
 
 		it("filters by C4iNames: the protocol devices of that driver, a proxies key only with proxies", function()
 			assert.same({ 2001, 2002 }, keys(c4:GetDevices({ C4iNames = "example_light.c4z" })))
-			local own = c4:GetDevices({ C4iNames = "vizio_smartcast.c4z" })
+			local own = c4:GetDevices({ C4iNames = "vizio_e65_e1.c4z" })
 			assert.same({ 15 }, keys(own))
 			assert.same({ [TV_PROXY] = { deviceName = NAME, driverFileName = "tv.c4i" } }, own[15].proxies,
 				"the TV driver's tv proxy")
@@ -521,7 +521,7 @@ describe("fake C4 harness", function()
 			assert.same({ [2004] = { deviceName = "Combined", roomId = 7, roomName = "Room A",
 				driverFileName = "example_combo.c4z" } }, c4:GetDevices({ C4iNames = "example_combo.c4z" }),
 				"no proxies key without proxies")
-			assert.same({ 15, 2001, 2002 }, keys(c4:GetDevices({ C4iNames = "vizio_smartcast.c4z,example_light.c4z" })))
+			assert.same({ 15, 2001, 2002 }, keys(c4:GetDevices({ C4iNames = "vizio_e65_e1.c4z,example_light.c4z" })))
 			assert.same({ NEXT_PROXY, NEXT_PROXY + 1, NEXT_PROXY + 3 }, keys(c4:GetDevices({ C4iNames = "light_v2.c4i" })))
 		end)
 
@@ -560,7 +560,7 @@ describe("fake C4 harness", function()
 			c4:AddDevice("example_light.c4z", 8, "Ceiling Light", function() end)
 			assert.same({ [2001] = "Ceiling Light" }, c4:GetDevicesByC4iName("example_light.c4z"))
 			assert.same({ [NEXT_PROXY] = "Ceiling Light" }, c4:GetDevicesByC4iName("light_v2.c4i"))
-			assert.same({ [15] = NAME }, c4:GetDevicesByC4iName("vizio_smartcast.c4z"))
+			assert.same({ [15] = NAME }, c4:GetDevicesByC4iName("vizio_e65_e1.c4z"))
 			assert.same({ [7] = "Room A", [8] = "Room B" }, c4:GetDevicesByC4iName("roomdevice.c4i"))
 			assert.same({}, c4:GetDevicesByC4iName("nothing.c4z"))
 			assert.same({ { "example_light.c4z" } }, { c4.calls_to("GetDevicesByC4iName")[1] })

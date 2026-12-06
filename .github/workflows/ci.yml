@@ -75,7 +75,7 @@ jobs:
 
   # The name is a required status check on main, so it keeps its words; the
   # job builds and checks one package per src/<driver>/driver.xml, however many
-  # (today one, vizio_smartcast). It runs beside the tests rather than after them
+  # (today one, vizio_e65_e1). It runs beside the tests rather than after them
   # (the Hue project's #456): it uses nothing of theirs, and main's branch
   # protection still needs every check green to merge.
   build:

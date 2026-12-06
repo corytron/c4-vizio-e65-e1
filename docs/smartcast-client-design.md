@@ -20,9 +20,9 @@ Sources: [`research/01-smartcast-api.md`](research/01-smartcast-api.md) (cited a
 
 | Module | Owner | What it is |
 | --- | --- | --- |
-| `src/vizio_smartcast/vz/proto.lua` + `vz/keys.lua` + `vz/apps.lua` | agent P2 | pure: builds request descriptors, classifies responses, the key table, the app catalogue. No I/O. |
-| `src/vizio_smartcast/vz/client.lua` + `vz/queue.lua` | agent P3 | the I/O: `C4:url` transfers, the single-flight queue, coalescing, timeouts, read-back and retry, HASHVAL refresh. Also `vz/poller.lua`, the state poll. |
-| `src/vizio_smartcast/vz/mdns.lua` + `vz/discovery.lua` + `vz/identity.lua` | agent P4 | discovery by mDNS `_viziocast._tcp` plus an identity check by unauthenticated deviceinfo; following an address; the click-only /24 sweep. |
+| `src/vizio_e65_e1/vz/proto.lua` + `vz/keys.lua` + `vz/apps.lua` | agent P2 | pure: builds request descriptors, classifies responses, the key table, the app catalogue. No I/O. |
+| `src/vizio_e65_e1/vz/client.lua` + `vz/queue.lua` | agent P3 | the I/O: `C4:url` transfers, the single-flight queue, coalescing, timeouts, read-back and retry, HASHVAL refresh. Also `vz/poller.lua`, the state poll. |
+| `src/vizio_e65_e1/vz/mdns.lua` + `vz/discovery.lua` + `vz/identity.lua` | agent P4 | discovery by mDNS `_viziocast._tcp` plus an identity check by unauthenticated deviceinfo; following an address; the click-only /24 sweep. |
 | `tools/fakevizio.py` (+ `tools/fakevizio/` if split) | agent P1 | the fake TV for specs, dev-loop and e2e runs on the VM |
 | specs `tests/spec/vz_<module>_spec.lua` | the module's owner | busted, one spec file per module |
 

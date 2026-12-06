@@ -9,7 +9,7 @@
      written from docs/v1-design.md (#2). -->
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
-<title>VIZIO SmartCast TV driver - documentation</title>
+<title>VIZIO E65-E1 driver - documentation</title>
 <style type="text/css">
 body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.45; color: #222; background: #fff; margin: 16px 24px; max-width: 900px; }
 h1 { font-size: 22px; margin: 0 0 4px 0; }
@@ -31,8 +31,8 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 </head>
 <body>
 
-<h1>VIZIO SmartCast TV</h1>
-<p class="subtitle">Controls one VIZIO SmartCast TV from Control4 over the home network: power on and off, its inputs, its volume and mute, the keys of its remote, its apps and a few of its picture settings, with the TV's real state read back from the TV. In Control4 the device is a TV, like Control4's own TV drivers. It finds the TV by itself, follows it to a new address, and is paired once with the PIN the TV shows. Free and open source; neither VIZIO's nor Control4's own driver.</p>
+<h1>VIZIO E65-E1</h1>
+<p class="subtitle">Controls one VIZIO E65-E1 from Control4 over the home network: power on and off, its inputs, its volume and mute, the keys of its remote, its apps and a few of its picture settings, with the TV's real state read back from the TV. In Control4 the device is a TV, like Control4's own TV drivers. It finds the TV by itself, follows it to a new address, and is paired once with the PIN the TV shows. Free and open source; neither VIZIO's nor Control4's own driver.</p>
 
 <div class="note"><b>Not yet verified on hardware.</b> This driver was written from the TV's documented and observed behaviour and tested against an imitation of the TV and of Control4. The checks on a real TV and controller are still to come, so some details may change in the first releases. What still waits for a check is marked <span class="tbc">Not yet verified</span> where it is described, and listed under <a href="#notyet">Not yet verified on hardware</a>.</div>
 
@@ -87,7 +87,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 
 <h2 id="compat">2. Which TVs and controllers</h2>
 <ul>
-<li><b>TVs:</b> VIZIO SmartCast TVs with the SmartCast interface on TCP port 7345: the 2016 sets on firmware from the March 2018 update (4.0) on, the 2017 and 2018 E, M and P series, the 2019 and 2020 SmartCast 4.0 sets and the 2021 and later VIZIO OS sets. The driver is written for, and is first checked on, the author's 2017 <b>E65-E1</b> (firmware of the 11.0 line, interface version 2.3). Other models are expected to work: the driver measures what each TV offers (its port, its input names, its volume interface) rather than assuming it. <span class="tbc">Not yet verified</span> on any TV, the E65-E1 included.</li>
+<li><b>TV:</b> the VIZIO <b>E65-E1</b>, the 2017 65-inch SmartCast TV (firmware of the 11.0 line, interface version 2.3, TCP port 7345). This driver is made and tested for that model only. Other SmartCast sets of 2016 to 2018 speak the same interface and may work, since the driver measures what each TV offers (its port, its input names, its settings) rather than assuming it, but nothing is promised or tested for them.</li>
 <li><b>2016 sets on their first firmware</b> (before the March 2018 update) answer on port 9000 and may speak only an old form of HTTPS that the controller refuses. Update the TV's firmware. The driver tries port 9000 only when the TV announces it there, or when the TV last answered there.</li>
 <li><b>Newer sets without a Power Mode menu</b> are switched on by Wake-on-LAN (section 6). <span class="tbc">Not yet verified</span></li>
 <li><b>VIZIO soundbars and Crave speakers</b> speak a variant of the same interface and are not supported.</li>
@@ -138,8 +138,8 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 
 <h2 id="setup">4. Adding the TV in Composer</h2>
 <ol>
-<li><b>Install the driver file</b> <code>vizio_smartcast.c4z</code> through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>.</li>
-<li><b>Add the device to the TV's room.</b> In <b>System Design</b>, select the room; in the <b>Items</b> pane, on the <b>Search</b> tab, type <code>VIZIO</code>. Pick <b>VIZIO SmartCast TV</b>, manufacturer <b>VIZIO</b>, creator <b>corytron (community)</b>, and double-click it. One device per TV. Composer normally connects the device's room connection and makes it the room's video end point (section 5).</li>
+<li><b>Install the driver file</b> <code>vizio_e65_e1.c4z</code> through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>.</li>
+<li><b>Add the device to the TV's room.</b> In <b>System Design</b>, select the room; in the <b>Items</b> pane, on the <b>Search</b> tab, type <code>VIZIO</code>. Pick <b>VIZIO E65-E1</b>, manufacturer <b>VIZIO</b>, creator <b>corytron (community)</b>, and double-click it. One device per TV. Composer normally connects the device's room connection and makes it the room's video end point (section 5).</li>
 <li><b>The driver finds the TV.</b> With <b>TV Address</b> empty, the driver asks the local network which VIZIO TVs are there. When exactly one answers that no other device of this driver holds, it fills <b>TV Address</b>; <b>Found By</b> then reads <code>mDNS</code>, <b>TV Identity</b> the model and the last four characters of the serial number (for example <code>E65-E1 &hellip;000A</code>), and <b>TV</b> the model, firmware and interface version (for example <code>E65-E1, firmware 11.0, API 2.3</code>). Finding sends only reads: nothing that changes the TV.
 <ul>
 <li>A TV that does not answer (off in Eco mode, or on another network segment) is looked for again after 5 seconds, 1, 2, 5 and 10 minutes, then every 15 minutes. Switch it on once, or set its power mode to Quick Start.</li>
@@ -188,7 +188,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <p><b>Pairing lost.</b> The key stops working when the TV is reset to factory settings or the pairing is removed on the TV. The driver then sends nothing that needs the key, <b>Pairing</b> reads <code>Pairing lost</code> and <b>Status</b> <code>Pairing lost: run Pair TV</code>, the event <b>Pairing Lost</b> fires (so programming can tell someone), and the driver tries the key once an hour, in case the refusal was a passing fault. It never pairs by itself: run <b>Pair TV</b> when someone is at the TV. A factory reset also puts the TV back in Eco mode: check <b>Power Mode</b> after pairing again.</p>
 
 <h3 id="updating">Updating and removing the driver</h3>
-<p><b>Update in place.</b> Install a newer <code>vizio_smartcast.c4z</code> the same way, through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>: it updates the device in place, and the pairing, the address, the connections and the programming stay. <b>Never delete the device and add it again</b>, to update or to fix something: a new device has no pairing (and the TV then lists two pairings, one of them orphaned), and loses its connections and every programming line that names it. When a release's changelog says it changes the driver's capabilities, reboot the controller once after the install (Composer's "Restart Director?" is not enough), then choose <b>File</b> &#9656; <b>Refresh Navigators</b>. If a power-on was under way when the update came, the driver finishes it.</p>
+<p><b>Update in place.</b> Install a newer <code>vizio_e65_e1.c4z</code> the same way, through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>: it updates the device in place, and the pairing, the address, the connections and the programming stay. <b>Never delete the device and add it again</b>, to update or to fix something: a new device has no pairing (and the TV then lists two pairings, one of them orphaned), and loses its connections and every programming line that names it. When a release's changelog says it changes the driver's capabilities, reboot the controller once after the install (Composer's "Restart Director?" is not enough), then choose <b>File</b> &#9656; <b>Refresh Navigators</b>. If a power-on was under way when the update came, the driver finishes it.</p>
 <p><b>Removing the device</b> sends the TV nothing that switches it: the TV stays as it is. The device's key goes with it; the TV keeps its record of the pairing until you remove it on the TV (<b>Mobile Devices</b>).</p>
 <p><b>A restored project.</b> The key is kept in the controller's encrypted storage, not in the project. After a project restore, or a move to another controller, it may not come back: <b>Pairing</b> then reads <code>Not paired</code>; run <b>Pair TV</b> once. <span class="tbc">Not yet verified</span></p>
 
@@ -443,7 +443,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 </ul>
 
 <h3>Reporting a problem</h3>
-<p>Run <b>Diagnostics</b>, set <b>Debug Mode</b> to <code>On</code>, repeat what went wrong, and copy the device's Lua output (its <b>Lua</b> tab); then set <b>Debug Mode</b> back to <code>Off</code>. Open an issue on the project's GitHub page, <a href="https://github.com/corytron/c4-vizio-smartcast">github.com/corytron/c4-vizio-smartcast</a>, with the device's <b>Driver Version</b>, the controller's OS version, the TV's model and firmware (the <b>TV</b> row), how the TV is connected (Ethernet or Wi-Fi, receiver, soundbar), and the texts of <b>Status</b>, <b>Last Action</b>, <b>Pairing</b> and <b>Power Mode</b>. Replace your addresses, MAC addresses, the TV's serial number and the names in your project with placeholders first. Never paste the PIN; the driver never shows the key.</p>
+<p>Run <b>Diagnostics</b>, set <b>Debug Mode</b> to <code>On</code>, repeat what went wrong, and copy the device's Lua output (its <b>Lua</b> tab); then set <b>Debug Mode</b> back to <code>Off</code>. Open an issue on the project's GitHub page, <a href="https://github.com/corytron/c4-vizio-e65-e1">github.com/corytron/c4-vizio-e65-e1</a>, with the device's <b>Driver Version</b>, the controller's OS version, the TV's model and firmware (the <b>TV</b> row), how the TV is connected (Ethernet or Wi-Fi, receiver, soundbar), and the texts of <b>Status</b>, <b>Last Action</b>, <b>Pairing</b> and <b>Power Mode</b>. Replace your addresses, MAC addresses, the TV's serial number and the names in your project with placeholders first. Never paste the PIN; the driver never shows the key.</p>
 
 <h2 id="limits">12. Limits</h2>
 <ul>
@@ -475,7 +475,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 
 <!-- CHANGELOG -->
 
-<p class="caption">VIZIO SmartCast TV driver for Control4. Copyright 2026 Cory Fair; licensed under the Apache License, Version 2.0 (the LICENSE and NOTICE files that come with the driver). VIZIO and SmartCast are trademarks of VIZIO, Inc., used only to say which TVs the driver works with. Control4, Composer and DriverWorks are trademarks of Snap One, LLC. HDMI is a trademark of HDMI Licensing Administrator, Inc. The names of apps are their owners' trademarks, used only to name the apps. This project is not affiliated with, endorsed by or supported by VIZIO, Inc. or Snap One.</p>
+<p class="caption">VIZIO E65-E1 driver for Control4. Copyright 2026 Cory Fair; licensed under the Apache License, Version 2.0 (the LICENSE and NOTICE files that come with the driver). VIZIO and SmartCast are trademarks of VIZIO, Inc., used only to say which TVs the driver works with. Control4, Composer and DriverWorks are trademarks of Snap One, LLC. HDMI is a trademark of HDMI Licensing Administrator, Inc. The names of apps are their owners' trademarks, used only to name the apps. This project is not affiliated with, endorsed by or supported by VIZIO, Inc. or Snap One.</p>
 
 </body>
 </html>

@@ -22,7 +22,7 @@ Closes #<!-- the issue this pull request fixes; open one first for anything bigg
       `--strict`)
 - [ ] A change of behaviour comes with a spec
 - [ ] `tools/build.sh` builds every `.c4z` package (one per `src/*/driver.xml`; today
-      `vizio_smartcast.c4z`)
+      `vizio_e65_e1.c4z`)
 - [ ] On hardware: <!-- Control4 OS version, Composer Pro version, TV model and firmware
       version, how it is connected (Ethernet or Wi-Fi, what feeds it and what it feeds),
       what you clicked or pressed and what you saw; or "not run on a controller", which
@@ -42,7 +42,7 @@ Closes #<!-- the issue this pull request fixes; open one first for anything bigg
       and nothing from VIZIO's materials or another project's source copied; a fact
       about the TV's API names its source (a capture from a TV, reduced to placeholders,
       or the document it came from).
-- [ ] **Manual.** `src/vizio_smartcast/www/documentation.html` is updated if behaviour,
+- [ ] **Manual.** `src/vizio_e65_e1/www/documentation.html` is updated if behaviour,
       a property text, an action, a status line or a setting the driver needs on the TV
       changed.
 - [ ] **Changelog.** A change to what the driver does or what its documentation says

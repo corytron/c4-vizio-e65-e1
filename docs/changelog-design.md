@@ -287,7 +287,7 @@ back, verify, licence), with placeholders:
 
   ```markdown
   <!-- if stable -->
-  It follows the stable release [{stable}](https://github.com/corytron/c4-vizio-smartcast/releases/tag/v{stable_version}). The changes below are everything since then: they are what to try.
+  It follows the stable release [{stable}](https://github.com/corytron/c4-vizio-e65-e1/releases/tag/v{stable_version}). The changes below are everything since then: they are what to try.
   <!-- end if -->
   <!-- if no stable -->
   It comes before the first release of this project: there is no stable release to compare it with or to go back to.

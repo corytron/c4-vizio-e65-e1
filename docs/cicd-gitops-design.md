@@ -59,7 +59,7 @@ commit SHA with its version in a trailing comment, every job with
 sets `permissions: {}` or `contents: read`, jobs add what they need). Dates
 and build numbers in documents are absolute. Nothing names a package by
 hand: the packages are the directories `src/<name>/` that hold a
-`driver.xml` (one today, `vizio_smartcast`), and every tool and workflow
+`driver.xml` (one today, `vizio_e65_e1`), and every tool and workflow
 takes the list from there or from the manifest.
 
 ## 3. One script runs the checks: `tools/check.sh`
@@ -160,7 +160,7 @@ main": created when alerts exist and none is open; title and table updated,
 with one comment naming what is new and gone, when the set changes; closed
 with a comment when none remain. It never dismisses an alert, never touches
 a closed issue and never opens a second. Its job runs only in
-`corytron/c4-vizio-smartcast` (a repository guard, as in
+`corytron/c4-vizio-e65-e1` (a repository guard, as in
 `dependabot-auto-merge.yml`; a wrong slug there would disable both without
 an error). `GITHUB_TOKEN` cannot read secret scanning alerts: the issue says
 so, and the coordinator checks them with `gh api`. A dismissal is the
@@ -205,7 +205,7 @@ it from the release (schema 1):
   "built_at": "2026-12-20T03:12:45Z",
   "dev": false,
   "packages": {
-    "vizio_smartcast.c4z": {"sha256": "<64 hex>", "bytes": 123456}
+    "vizio_e65_e1.c4z": {"sha256": "<64 hex>", "bytes": 123456}
   }
 }
 ```
@@ -354,7 +354,7 @@ quoted (`"Off"` is `Off`), a trailing comment is dropped:
 environment: house
 release: none            # no build of this driver is installed yet
 build: none
-drivers: vizio_smartcast
+drivers: vizio_e65_e1
 debug_mode: Off
 ```
 
@@ -366,8 +366,8 @@ the file to these rules:
   `none`, the start state: no release of this driver is meant to be
   installed yet. `build` is the release's build number, a positive integer,
   and `none` exactly when `release` is `none`.
-- `drivers` names driver directories (`vizio_smartcast`, not
-  `vizio_smartcast.c4z`), separated by spaces, each once. Offline only
+- `drivers` names driver directories (`vizio_e65_e1`, not
+  `vizio_e65_e1.c4z`), separated by spaces, each once. Offline only
   their form is checked, since the file may name an older release than the
   tree builds; `validate --online`, `drift` and `start` hold them to exactly
   the release manifest's packages.
@@ -408,8 +408,8 @@ attestation`); the repository from `gh repo view` or `--repo`. Exit codes:
   `main` (GitHub's compare of the commit with `main` answers `identical` or
   `ahead`); and that every package carries a provenance attestation that
   verifies with `gh attestation verify <file> --repo
-  corytron/c4-vizio-smartcast --signer-workflow
-  corytron/c4-vizio-smartcast/.github/workflows/release.yml
+  corytron/c4-vizio-e65-e1 --signer-workflow
+  corytron/c4-vizio-e65-e1/.github/workflows/release.yml
   --source-digest <commit> --deny-self-hosted-runners --format json`, the
   certificate read back naming the Release workflow at `refs/heads/main`
   (a dispatch) or `refs/tags/<tag>` (a pushed tag) and the tag's commit.
