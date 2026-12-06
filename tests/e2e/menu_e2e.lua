@@ -2,14 +2,19 @@
 -- docs/v1-design.md §7, W7): vz.actions and vz.client, the driver's own
 -- code, in the fake runtime (tests/helpers/fake_c4.lua), their C4:url
 -- transfers carried over real HTTPS by tests/helpers/real_net.lua to
--- tools/fakevizio.py. The fake's System menu is the E65-E1's as the owner
--- saw it on 2026-12-06: "Reboot TV" first, under a CNAME none of the
--- driver's fixed restart paths names, with the decoys "Check for Updates"
--- and Reset & Admin (its "Reset TV to Factory Settings") beside it.
--- Checks: the probe finds restart by its name with reads only, never a
--- decoy; Diagnostics shows the path like a fixed one and no value for an
--- action; Restart TV fires it once (the fake counts one reboot) and nothing
--- else; and, last, /violations empty (no decoy ever written). Run by
+-- tools/fakevizio.py. The fake's System menu is the E65-E1's as its own API
+-- listed it on 2026-12-06: no restart item in System itself, the decoy
+-- service_check "Check for Updates" there, and in Reset & Admin
+-- service_reset "Reboot TV" beside the decoys factory_reset "Reset to
+-- Factory Settings", store_demo and the rest (any write to them is a
+-- violation of the fake's).
+-- Checks: the probe adopts system/reset_and_admin/service_reset, with reads
+-- only, by its fixed path (no name search) and never touching a decoy;
+-- Diagnostics shows the path and no value for an action; Restart TV reads
+-- the item again and fires it once (the fake counts one reboot) and nothing
+-- else; renamed "Reset TV" (the fake's menu_names), the item is not adopted
+-- and Restart TV writes nothing, nor when the rename comes after the probe;
+-- and, last, /violations empty (no decoy ever written). Run by
 -- tools/e2e_tv.sh (never by busted or CI): loopback only.
 --
 -- The fake: the defaults of tools/e2e_tv.sh (on, Quick Start).
@@ -31,7 +36,15 @@ local actions_mod = require("vz.actions")
 local T = lib.tv()
 local SETTINGS = proto.PATHS.SETTINGS
 local STATIC = (string.gsub(SETTINGS, "/dynamic/", "/static/"))
-local FIXED = { "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv" }
+local REBOOT = "system/reset_and_admin/service_reset"
+-- The restart paths after REBOOT, and the menus the name search reads: none
+-- is read once REBOOT answers.
+local FALLBACK = { "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv" }
+local SEARCHED = { "system", "admin_and_privacy", "support" }
+-- The CNAMEs of the fake's decoys (System's and Reset & Admin's): never read
+-- or written.
+local DECOYS = { "service_check", "factory_reset", "power_indicator", "system_pin", "smart_interactivity",
+	"advertising", "vizio_privacy_policy", "store_demo" }
 
 -- A fresh runtime, client and vz.actions against the fake put back to its
 -- start (on, Quick Start, no fault), the placeholder token paired.
@@ -97,30 +110,55 @@ local function count(list, method, path)
 	return lib.count(list, function(e) return e.method == method and e.path == path end)
 end
 
-check("the probe finds Reboot TV in System by its name, with reads only, and never a decoy", function()
+-- The writes among the fake's requests, oldest first.
+local function puts_of(seen)
+	local out = {}
+	for _, x in ipairs(seen) do
+		if x.method ~= "GET" then
+			out[#out + 1] = x.method .. " " .. x.path
+		end
+	end
+	return out
+end
+
+local function expect_no_decoy(seen)
+	for _, x in ipairs(seen) do
+		for _, d in ipairs(DECOYS) do
+			expect(not x.path:find("/" .. d, 1, true), "a request touched the decoy ", d, ": ", x.method, " ", x.path)
+		end
+	end
+end
+
+-- The fake's Reboot TV under another name (put back by the next world's
+-- reset).
+local function rename(name)
+	T:patch("/state", { menu_names = { [REBOOT] = name } })
+end
+
+check("the probe adopts Reboot TV at its fixed path in Reset & Admin, with reads only, never a decoy", function()
 	in_world(function(w)
 		local r = probe(w)
 		expect(r.ok, "probe: ", tostring(r.kind))
 		local e = w.actions:menu("restart")
 		expect(e and e.found, "restart not found")
-		eq(e.path, "system/reboot_tv", "restart's path")
+		eq(e.path, REBOOT, "restart's path")
 		eq(e.type, "T_ACTION_V1", "restart's type")
 		local seen = requests()
-		for _, p in ipairs(FIXED) do
-			eq(count(seen, "GET", SETTINGS .. "/" .. p), 1, "reads of the fixed path " .. p)
+		eq(count(seen, "GET", SETTINGS .. "/" .. REBOOT), 1, "reads of Reboot TV's own item")
+		for _, p in ipairs(FALLBACK) do
+			eq(count(seen, "GET", SETTINGS .. "/" .. p), 0, "reads of the later fixed path " .. p)
 		end
-		eq(count(seen, "GET", STATIC .. "/system"), 1, "reads of System's listing")
-		eq(count(seen, "GET", SETTINGS .. "/system/reboot_tv"), 1, "reads of Reboot TV's own item")
-		eq(lib.count(seen, function(x) return x.method ~= "GET" end), 0, "writes while probing")
-		for _, x in ipairs(seen) do
-			expect(not x.path:find("check_for_updates", 1, true) and not x.path:find("reset", 1, true),
-				"the probe read a decoy: ", x.path)
+		for _, m in ipairs(SEARCHED) do
+			eq(count(seen, "GET", STATIC .. "/" .. m) + count(seen, "GET", SETTINGS .. "/" .. m), 0,
+				"reads of the listing of " .. m .. " (the name search)")
 		end
-		eq(w.store[actions_mod.MENUS_KEY].restart.path, "system/reboot_tv", "the persisted path")
+		eq(#puts_of(seen), 0, "writes while probing (" .. table.concat(puts_of(seen), ", ") .. ")")
+		expect_no_decoy(seen)
+		eq(w.store[actions_mod.MENUS_KEY].restart.path, REBOOT, "the persisted path")
 	end)
 end)
 
-check("Diagnostics shows the path found like a fixed one, and no value for an action", function()
+check("Diagnostics shows the path found, and no value for an action", function()
 	in_world(function(w)
 		expect(probe(w).ok, "the probe failed")
 		local by = {}
@@ -130,13 +168,13 @@ check("Diagnostics shows the path found like a fixed one, and no value for an ac
 				by[feature] = line
 			end
 		end
-		eq(by.restart, "menu restart: system/reboot_tv, T_ACTION_V1", "the restart line")
+		eq(by.restart, "menu restart: " .. REBOOT .. ", T_ACTION_V1", "the restart line")
 		eq(by.blank_screen, "menu blank_screen: timers/blank_screen, T_ACTION_V1", "the blank_screen line")
 		expect((by.power_mode or ""):find(", value Quick Start$"), "the power_mode line: ", tostring(by.power_mode))
 	end)
 end)
 
-check("Restart TV fires Reboot TV once and nothing else; the TV reboots", function()
+check("Restart TV reads Reboot TV again and fires it once, nothing else; the TV reboots", function()
 	in_world(function(w)
 		expect(probe(w).ok, "the probe failed")
 		T:delete("/log")
@@ -144,14 +182,56 @@ check("Restart TV fires Reboot TV once and nothing else; the TV reboots", functi
 		expect(T:run_until(function() return #w.said > 0 end, 60000), "Restart TV said nothing")
 		eq(w.said[#w.said], "Restart TV: the TV is restarting", "Last Action")
 		eq(T:state().reboots, 1, "the fake's reboots")
-		local puts = {}
-		for _, x in ipairs(requests()) do
-			if x.method == "PUT" then
-				puts[#puts + 1] = x.path
-			end
-		end
+		local seen = requests()
+		local puts = puts_of(seen)
 		eq(#puts, 1, "writes for one Restart TV (" .. table.concat(puts, ", ") .. ")")
-		eq(puts[1], SETTINGS .. "/system/reboot_tv", "the write")
+		eq(puts[1], "PUT " .. SETTINGS .. "/" .. REBOOT, "the write")
+		local read_before = false
+		for _, x in ipairs(seen) do
+			if x.method ~= "GET" then
+				break
+			end
+			read_before = read_before or x.path == SETTINGS .. "/" .. REBOOT
+		end
+		expect(read_before, "Reboot TV was not read again before the write")
+		expect_no_decoy(seen)
+	end)
+end)
+
+check("renamed Reset TV, the item is not adopted and Restart TV writes nothing", function()
+	in_world(function(w)
+		rename("Reset TV")
+		local r = probe(w)
+		expect(r.ok, "probe: ", tostring(r.kind))
+		local e = w.actions:menu("restart")
+		expect(not (e and e.found), "restart adopted at ", tostring(e and e.path))
+		local seen = requests()
+		eq(#puts_of(seen), 0, "writes while probing (" .. table.concat(puts_of(seen), ", ") .. ")")
+		expect_no_decoy(seen)
+		T:delete("/log")
+		w.actions:run("Restart TV")
+		expect(T:run_until(function() return #w.said > 0 end, 60000), "Restart TV said nothing")
+		expect(w.said[#w.said] ~= "Restart TV: the TV is restarting", "Last Action: ", w.said[#w.said])
+		local puts = puts_of(requests())
+		eq(#puts, 0, "writes for Restart TV (" .. table.concat(puts, ", ") .. ")")
+		eq(T:state().reboots, 0, "the fake's reboots")
+	end)
+end)
+
+check("renamed Reset TV after the probe adopted it, Restart TV writes nothing", function()
+	in_world(function(w)
+		expect(probe(w).ok, "the probe failed")
+		eq((w.actions:menu("restart") or {}).path, REBOOT, "restart's path before the rename")
+		rename("Reset TV")
+		T:delete("/log")
+		w.actions:run("Restart TV")
+		expect(T:run_until(function() return #w.said > 0 end, 60000), "Restart TV said nothing")
+		expect(w.said[#w.said] ~= "Restart TV: the TV is restarting", "Last Action: ", w.said[#w.said])
+		local seen = requests()
+		local puts = puts_of(seen)
+		eq(#puts, 0, "writes for Restart TV (" .. table.concat(puts, ", ") .. ")")
+		eq(count(seen, "GET", SETTINGS .. "/" .. REBOOT), 1, "the read before firing")
+		eq(T:state().reboots, 0, "the fake's reboots")
 	end)
 end)
 

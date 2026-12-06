@@ -328,7 +328,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <tr><td><b>Forget Pairing</b> (<b>Confirm</b>: <code>Yes, forget</code>)</td><td>Deletes the TV's key from the controller; the TV keeps its record of the pairing. With <b>Confirm</b> left at <code>No</code>, nothing happens.</td><td>No.</td></tr>
 <tr><td><b>Use This Address</b> (<b>Address</b>)</td><td>Checks the TV at the address given (one <b>Find TV</b> listed, or any other; left empty, the only TV found) and sets <b>TV Address</b> to it. Also takes a replaced TV, which must then be paired.</td><td>No.</td></tr>
 <tr><td><b>Use Quick Start Mode</b></td><td>Sets the TV's Power Mode to Quick Start and reads it back (section 3).</td><td>Yes: one setting.</td></tr>
-<tr><td><b>Use Last Input At Power On</b></td><td>Sets the TV's power-on input to the last input used, on a TV that has the setting; on others it says the TV does not offer it. <span class="tbc">Not yet verified</span></td><td>Yes: one setting.</td></tr>
+<tr><td><b>Use Last Input At Power On</b></td><td>Sets the TV's power-on input to the last input used, on a TV that has the setting; on others it says the TV does not offer it. On the E65-E1 it is <b>System</b> &#9656; <b>Reset &amp; Admin</b> &#9656; <b>Reboot TV</b>, fired only while the TV names it so; the TV is back in about a minute.</td><td>Yes: one setting.</td></tr>
 <tr><td><b>Restart TV</b></td><td>The TV's own restart, for a TV whose network control stopped responding (section 11), on a TV that has it; on others it says the TV does not offer it. <span class="tbc">Not yet verified</span></td><td>Yes: the TV restarts.</td></tr>
 <tr><td><b>Refresh</b></td><td>Reads everything from the TV again now: its identity, state, input names and settings.</td><td>No.</td></tr>
 <tr><td><b>Test Connection</b></td><td>Checks the TV's identity, its power state and, when paired, one read that needs the key; the result goes to <b>Last Action</b>.</td><td>No.</td></tr>
@@ -392,7 +392,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <tr><td><b>Blank Screen On</b>, <b>Blank Screen Off</b></td><td>none</td><td>Picture off with the sound on, and back (section 6).</td></tr>
 <tr><td><b>Sleep Timer</b></td><td><b>Time</b>: the TV's own list</td><td>Sets the TV's sleep timer.</td></tr>
 <tr><td><b>Select Input</b></td><td><b>Input</b>: HDMI 1 to HDMI 4, Component</td><td>Switches the TV, switching it on first if needed, directly, without Control4's routing: the room does not learn of it.</td></tr>
-<tr><td><b>Restart TV</b></td><td>none</td><td>As the action, on a TV that has it. <span class="tbc">Not yet verified</span></td></tr>
+<tr><td><b>Restart TV</b></td><td>none</td><td>As the action, on a TV that has it.</td></tr>
 <tr><td><b>Bass</b>, <b>Treble</b>, <b>Balance</b></td><td><b>Level</b>: bass and treble -12 to 12, balance -50 to 50, within the TV's own range</td><td>The TV's tone settings, on a TV that has them. <span class="tbc">Not yet verified</span></td></tr>
 </table>
 <p>A command that needs a setting the TV does not have changes nothing, and <b>Last Action</b> says the TV does not offer it.</p>
@@ -461,13 +461,11 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 </ul>
 
 <h3 id="notyet">Not yet verified on hardware</h3>
-<p>This release was written from the TV's documented and observed behaviour (the author's E65-E1 answered the reads that need no key), and tested against an imitation of the TV and of Control4. These parts still wait for checks on the real TV and controller, and may change in the first releases:</p>
+<p>Checked on the author's E65-E1 and an OS 3.4.3 controller (December 2026): pairing; HTTPS with certificate checking off; the mDNS search; power on and off (about 3 and 2.5 seconds in Quick Start); Wake-on-LAN from Eco mode, over Wi-Fi; Power Mode and <b>Use Quick Start Mode</b>; volume and mute; inputs; app launch; the arrows, OK, Back, Menu, Info, Home and Exit keys; picture mode (each input keeps its own); blank screen; the sleep timer; balance; and <b>Restart TV</b> (the TV's Reset &amp; Admin &#9656; Reboot TV). These parts still wait for checks, and may change in the first releases:</p>
 <ul>
-<li>Pairing on the E65-E1: the PIN's lifetime, a second try after a wrong PIN, and whether <b>Pair TV</b> lights a TV in standby.</li>
-<li>The controller speaking the TV's HTTPS with certificate checking off, and the TV answering the controller's mDNS search, in standby too.</li>
-<li>Power on from standby by the power-on code, its timing, and Wake-on-LAN on the E65-E1.</li>
-<li>The E65-E1's settings: where its Power Mode, power-on input, sleep timer, blank screen, restart and tone settings are, which decides <b>Use Quick Start Mode</b>, <b>Use Last Input At Power On</b>, <b>Restart TV</b>, <b>Sleep Timer</b>, <b>Blank Screen</b>, <b>Bass</b>, <b>Treble</b> and <b>Balance</b>.</li>
-<li>The keys whose codes the sources disagree on (Exit, captions, SmartCast, stop, next, previous, wide, input), and whether the mute codes are discrete.</li>
+<li>Pairing: the PIN's lifetime and a second try after a wrong PIN.</li>
+<li>The E65-E1 has no power-on input, bass or treble setting, so <b>Use Last Input At Power On</b>, <b>Bass</b> and <b>Treble</b> say the TV does not offer them.</li>
+<li>The keys whose codes the sources disagree on (captions, stop, next, previous, wide, input). On the E65-E1 the three mute codes all toggle, so the driver sets mute directly instead.</li>
 <li>The volume interface of the E65-E1, and how often a Navigator's slider sends levels.</li>
 <li>Which apps of the list the 2017 E65-E1 runs.</li>
 <li>What Control4 sends a TV-type device when a source is picked, for Room Off and for held buttons; what Composer's Programming view adds for the TV type; that the HDMI audio inputs carry a source's sound to the TV's speakers; that ARC works with CEC set to ARC Only.</li>

@@ -247,10 +247,19 @@ end
 -- off the network; channel scans; the paired-device list; and resets.
 local NEVER_WRITE = { network = true, channels = true, mobile_devices = true, reset_and_admin = true }
 
+-- The one exception, by exact path and only for firing an action: the
+-- E65-E1's "Reboot TV" sits under Reset & Admin with the CNAME service_reset
+-- (hardware 2026-12-06), beside factory_reset and store_demo, which stay
+-- refused. vz.actions also checks the item's name before every firing.
+proto.REBOOT_PATH = "system/reset_and_admin/service_reset"
+
 local function writable_path(fn, path)
 	local p = menu_path(fn, path)
 	if p == "" then
 		error("proto." .. fn .. ": path must name a menu item", 0)
+	end
+	if fn == "menu_action" and p == proto.REBOOT_PATH then
+		return p
 	end
 	for segment in string.gmatch(p, "[^/]+") do
 		local s = string.lower(segment)

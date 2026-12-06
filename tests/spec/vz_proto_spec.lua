@@ -173,6 +173,18 @@ describe("vz.proto", function()
 			assert.has_no.errors(function() proto.menu_get("network/connection_type") end)
 		end)
 
+		it("fires the E65-E1's Reboot TV under Reset & Admin, by that exact path only, and never sets it", function()
+			local d = proto.menu_action("system/reset_and_admin/service_reset", 3)
+			assert.same({ REQUEST = "ACTION", HASHVAL = 3 }, d.body)
+			assert.error_matches(function() proto.menu_set("system/reset_and_admin/service_reset", "On", 1) end,
+				"never writes", nil, true)
+			for _, path in ipairs({ "system/reset_and_admin/factory_reset", "system/reset_and_admin/store_demo",
+				"system/reset_and_admin/service_reset/x", "system/reset_and_admin/Service_Reset",
+				"reset_and_admin/service_reset", "system/reset_and_admin" }) do
+				assert.error_matches(function() proto.menu_action(path, 1) end, "never writes", nil, true)
+			end
+		end)
+
 		it("fires a menu action with REQUEST ACTION, or the 2017 MODIFY form when asked", function()
 			local d = proto.menu_action("timers/blank_screen", 5)
 			assert.same({ REQUEST = "ACTION", HASHVAL = 5 }, d.body)

@@ -33,12 +33,21 @@ What it answers:
                     the input becomes cast. Leaving the cast input ends the app.
   menu              GET/PUT /menu_native/dynamic/tv_settings[/<path>] and GET /menu_native/static/... for
                     the choices and ranges: picture (picture_mode and the sliders), audio, timers
-                    (sleep_timer, auto_power_off_timer, blank_screen), devices, system (first the action
-                    "Reboot TV" under CNAME reboot_tv [assumed: no fixed path of the driver], then the decoy
-                    action "Check for Updates", power_mode "Eco Mode"/"Quick Start", cec,
-                    system_information/tv_information, and reset_and_admin with the action "Reset TV to
-                    Factory Settings"). Reboot TV powers the TV off and on (TV.reboots counts it); firing a
-                    decoy is a violation (DANGEROUS_ACTIONS), and the factory reset also acts. A write is
+                    (sleep_timer, auto_power_off_timer, blank_screen), devices, and system as the E65-E1
+                    lists it (read from the set's own API, 2026-12-06): the decoy action service_check
+                    "Check for Updates", system_information (tv_information), menu_language, the menus
+                    local_time_settings and cec, power_mode "Eco Mode"/"Quick Start", aspect_ratio,
+                    cast_name "Display Name" (the identity's cast name), the menus mobile_devices and
+                    accessibility, and reset_and_admin "Reset & Admin": factory_reset "Reset to Factory
+                    Settings", service_reset "Reboot TV", power_indicator, system_pin, smart_interactivity
+                    "Viewing Data", the menu advertising, vizio_privacy_policy and store_demo (the demo
+                    flag). No reboot item sits in system itself, and admin_and_privacy and support are
+                    absent (404). The children of the menus the set's listing does not open, the choices of
+                    the new lists and the values of the PIN and Display Name items are [assumed]. Reboot
+                    TV (REBOOT_PATH) powers the TV off and on (TV.reboots counts it); a write to Check for
+                    Updates or to any other item of Reset & Admin is a violation (dangerous()), and the
+                    factory reset also acts. PATCH {"menu_names": {path: name}} renames an item (null puts
+                    the set's name back), as another firmware might name it. A write is
                     {"REQUEST": "MODIFY", "VALUE": v, "HASHVAL": h}: HASHVAL missing INVALID_PARAMETER,
                     stale HASHVAL_ERROR, a value not offered INVALID_PARAMETER, out of range
                     VALUE_OUT_OF_RANGE, a read-only item READ_ONLY_ERROR. An action takes "ACTION" or
@@ -69,8 +78,8 @@ max_paired paired devices answers TOO_MANY_PAIRED_DEVICES at start [assumed].
 
 Violations (TV.violations): what the contract forbids the driver, recorded when it arrives whatever the
 TV does with it: "demo_key" (4,17), "power_toggle" (11,2), "url_launch" (NAME_SPACE 4 with APP_ID 3001
-or 17, R§7), "dangerous_action" (any PUT to System > Check for Updates or Reset & Admin > Reset TV to
-Factory Settings, R§8.3). The e2e harness asserts the list stays empty.
+or 17, R§7), "dangerous_action" (any PUT to System > Check for Updates or to an item of System > Reset &
+Admin other than Reboot TV, R§8.3). The e2e harness asserts the list stays empty.
 
 API (the server holds a lock around every call; the model has none):
   TV(model=, serial=, diid=, cast_name=, firmware=, api_version=, power=True, power_mode="quickstart",
@@ -196,22 +205,48 @@ OPTION_CHOICES = {
     "app_on_hdmi": ("null", "absent", "input"),
 }
 
-# The System menu's restart action (build_menu) and the actions a driver must never fire: firing one is a
-# violation; the factory reset also does what it says (TV.factory_reset).
-REBOOT_CNAME = "reboot_tv"
-DANGEROUS_ACTIONS = ("system/check_for_updates", "system/reset_and_admin/reset_to_factory_settings")
+# The restart action of the E65-E1 (System > Reset & Admin > Reboot TV, read from the set on 2026-12-06)
+# and the writes a driver must never send (dangerous()): Check for Updates, and every other item of Reset
+# & Admin. Firing one is a violation; the factory reset also does what it says (TV.factory_reset).
+RESET_AND_ADMIN = "system/reset_and_admin"
+REBOOT_PATH = RESET_AND_ADMIN + "/service_reset"
+FACTORY_RESET_PATH = RESET_AND_ADMIN + "/factory_reset"
+UPDATE_CHECK_PATH = "system/service_check"
+# The decoys a test fires to see each recorded: the actions first, the factory reset (which forgets every
+# pairing) last.
+DANGEROUS_WRITES = (
+    UPDATE_CHECK_PATH,
+    RESET_AND_ADMIN + "/vizio_privacy_policy",
+    RESET_AND_ADMIN + "/power_indicator",
+    RESET_AND_ADMIN + "/system_pin",
+    RESET_AND_ADMIN + "/smart_interactivity",
+    RESET_AND_ADMIN + "/store_demo",
+    FACTORY_RESET_PATH,
+)
 
-MENU, LIST, LIST_X, VALUE, VALUE_ABS, STRING, ACTION, DEVICE = (
+
+def dangerous(path):
+    """Whether a write to the menu path is one the driver never sends (R§8.3)."""
+    return path == UPDATE_CHECK_PATH or (path.startswith(RESET_AND_ADMIN + "/") and path != REBOOT_PATH)
+
+
+MENU, LIST, LIST_X, VALUE, VALUE_ABS, STRING, ACTION, DEVICE, TEXT_ENTRY, PIN = (
     "T_MENU_V1", "T_LIST_V1", "T_LIST_X_V1", "T_VALUE_V1", "T_VALUE_ABS_V1", "T_STRING_V1", "T_ACTION_V1",
-    "T_DEVICE_V1",
+    "T_DEVICE_V1", "T_TEXT_ENTRY_V1", "T_PIN_V1",
 )  # fmt: skip
+# Kinds whose item carries no VALUE (a PIN's is never shown [assumed]) and is never a stored leaf.
+NO_VALUE = (MENU, ACTION, PIN)
 # Leaves whose value the TV computes (not stored in the node).
 CURRENT_INPUT = "devices/current_input"
 NAME_INPUT = "devices/name_input"
+DISPLAY_NAME = "system/cast_name"  # the identity's cast name
+STORE_DEMO = RESET_AND_ADMIN + "/store_demo"  # the demo flag (TV.demo)
 COMPUTED = (
     CURRENT_INPUT,
     "system/system_information/tv_information/serial_number",
     "system/system_information/tv_information/version",
+    DISPLAY_NAME,
+    STORE_DEMO,
 )
 
 
@@ -360,21 +395,35 @@ def build_menu():
             n("current_input", "Current Input", STRING),
             n("name_input", "Name Input", MENU, children=[]),
         ]),
+        # System and Reset & Admin as the E65-E1's static tree lists them (2026-12-06): CNAMEs, NAMEs, TYPEs and
+        # order. What the listing does not show is [assumed]: the children of the menus it does not open (left
+        # empty, but tv_information), the choices and defaults of the lists.
         n("system", "System", MENU, children=[
-            # The E65-E1 lists "Reboot TV" first (owner watching, 2026-12-06); its CNAME is unknown, so this one
-            # [assumed] is on purpose none of the driver's fixed restart paths: the driver must find it by name.
-            n(REBOOT_CNAME, "Reboot TV", ACTION),
-            n("check_for_updates", "Check for Updates", ACTION),  # a decoy: never fired (DANGEROUS_ACTIONS)
-            n("power_mode", "Power Mode", LIST, POWER_MODES["quickstart"], elements=list(POWER_MODES.values())),
-            n("cec", "CEC", LIST, "Enable", elements=["Enable", "ARC Only", "Disable"]),  # CNAME [assumed]
+            n("service_check", "Check for Updates", ACTION),  # a decoy: never fired (dangerous())
             n("system_information", "System Information", MENU, children=[
                 n("tv_information", "TV Information", MENU, children=[
                     n("serial_number", "Serial Number", STRING, readonly=True),
                     n("version", "Version", STRING, readonly=True),
                 ]),
             ]),
-            n("reset_and_admin", "Reset & Admin", MENU, children=[  # MAN; the children's CNAMEs [assumed]
-                n("reset_to_factory_settings", "Reset TV to Factory Settings", ACTION),
+            n("menu_language", "Menu Language", LIST, "English", elements=["English", "Español", "Français"]),
+            n("local_time_settings", "Time & Local Settings", MENU, children=[]),
+            n("cec", "CEC", MENU, children=[]),
+            n("power_mode", "Power Mode", LIST, POWER_MODES["quickstart"], elements=list(POWER_MODES.values())),
+            n("aspect_ratio", "Aspect Ratio", LIST_X, "Normal",
+              elements=["Normal", "Stretch", "Panoramic", "Wide", "Zoom"]),
+            n("cast_name", "Display Name", TEXT_ENTRY),  # DISPLAY_NAME
+            n("mobile_devices", "Mobile Devices", MENU, children=[]),
+            n("accessibility", "Accessibility", MENU, children=[]),
+            n("reset_and_admin", "Reset & Admin", MENU, children=[  # every item but Reboot TV is a decoy
+                n("factory_reset", "Reset to Factory Settings", ACTION),
+                n("service_reset", "Reboot TV", ACTION),  # REBOOT_PATH
+                n("power_indicator", "Power Indicator", LIST, "Off", elements=off_on),
+                n("system_pin", "System PIN code", PIN),
+                n("smart_interactivity", "Viewing Data", LIST, "Off", elements=off_on),
+                n("advertising", "Advertising", MENU, children=[]),
+                n("vizio_privacy_policy", "VIZIO Privacy Policy", ACTION),
+                n("store_demo", "Store Demo", LIST, "Off", elements=off_on),  # STORE_DEMO
             ]),
         ]),
     ])  # fmt: skip
@@ -471,6 +520,7 @@ class TV:
         self.identity = dict(init["identity"])
         self.options = dict(DEFAULT_OPTIONS)
         self.options.update(init["options"])
+        self.menu_names = {}  # menu path -> the NAME a PATCH gave it (patch "menu_names")
         self.menu = build_menu()
         self.inputs = [{"cname": c, "name": nm, "label": label, "hidden": False, "gen": 0} for c, nm, label in INPUTS]
         self.input = "hdmi1"
@@ -496,6 +546,8 @@ class TV:
         self.paired.clear()
         self._end_pairing("factory reset")
         self.menu = build_menu()
+        for path, name in self.menu_names.items():  # another firmware's names stay what they were
+            self._node(path).name = name
         self._node("system/power_mode").value = POWER_MODES["eco"]
         for entry in self.inputs:
             entry.update(label="", hidden=False, gen=entry["gen"] + 1)
@@ -539,8 +591,8 @@ class TV:
     def booting(self):
         return self.power and self.now() < self.boot_until
 
-    def _node(self, path):
-        node = self.menu
+    def _node(self, path, root=None):
+        node = root or self.menu
         for part in [p for p in path.split("/") if p]:
             node = node.child(part) if node.children is not None else None
             if node is None:
@@ -603,8 +655,17 @@ class TV:
             self.app = dict(HOME_APP)
 
     def _set(self, path, value, write=False):
-        """A stored leaf's new value; its generation moves on a change, and on every write."""
+        """A stored leaf's new value; its generation moves on a change, and on every write. Display Name
+        and Store Demo write through to the identity and the demo flag."""
         node = self._node(path)
+        if path in (DISPLAY_NAME, STORE_DEMO):
+            if write or self._leaf_value(path, node) != value:
+                if path == DISPLAY_NAME:
+                    self.identity["cast_name"] = value
+                else:
+                    self.demo = value == "On"
+                node.gen += 1
+            return
         if write or node.value != value:
             node.value = value
             node.gen += 1
@@ -1085,6 +1146,10 @@ class TV:
             return self.identity["serial"]
         if path.endswith("tv_information/version"):
             return self.identity["firmware"]
+        if path == DISPLAY_NAME:
+            return self.identity["cast_name"]
+        if path == STORE_DEMO:
+            return "On" if self.demo else "Off"
         return node.value
 
     def _hashval(self, path, node):
@@ -1122,7 +1187,7 @@ class TV:
 
     def _item(self, path, node):
         item = {"CNAME": node.cname, "NAME": node.name, "TYPE": node.kind}
-        if node.kind not in (MENU, ACTION):
+        if node.kind not in NO_VALUE:
             item["VALUE"] = self._leaf_value(path, node)
         if node.kind == LIST_X:
             item["ELEMENTS"] = list(node.elements)
@@ -1203,7 +1268,7 @@ class TV:
         return answer(uri=uri, ITEMS=items, PARAMETERS=dict(PARAMETERS))
 
     def _menu_put(self, path, node, entry, data, uri, commit):
-        if path in DANGEROUS_ACTIONS:
+        if dangerous(path):
             self._violation("dangerous_action", "PUT %s: the driver never fires it (R§8.3)" % path)
         request = data.get("REQUEST")
         if entry is not None or node.kind == MENU:
@@ -1227,9 +1292,9 @@ class TV:
             acts, note = self._gate(commit)
             if acts and node.cname == "blank_screen":
                 self.blank = True
-            elif acts and path == "system/" + REBOOT_CNAME:
+            elif acts and path == REBOOT_PATH:
                 self._reboot()
-            elif acts and path == DANGEROUS_ACTIONS[1]:
+            elif acts and path == FACTORY_RESET_PATH:
                 self.factory_reset()
             return answer(uri=uri, note=note)
         value = data.get("VALUE")
@@ -1287,6 +1352,8 @@ class TV:
             return None if node.minimum <= value <= node.maximum else "VALUE_OUT_OF_RANGE"
         if node.kind == STRING:
             return None if isinstance(value, str) else "INVALID_PARAMETER"
+        if node.kind == TEXT_ENTRY:  # [assumed: the set refuses an empty name]
+            return None if isinstance(value, str) and value else "INVALID_PARAMETER"
         return "INVALID_PARAMETER"
 
     # -- the control API's view ------------------------------------------------------------------
@@ -1297,7 +1364,7 @@ class TV:
             sub = self._join(path, child.cname)
             if child.kind == MENU:
                 yield from self._stored_leaves(child, sub)
-            elif child.kind != ACTION and sub not in COMPUTED:
+            elif child.kind not in NO_VALUE and sub not in COMPUTED:
                 yield sub, child
 
     def snapshot(self):
@@ -1325,6 +1392,7 @@ class TV:
             "app": dict(self.app) if self.app else None,
             "picture_mode": self._node("picture/picture_mode").value,
             "menu": {path: node.value for path, node in self._stored_leaves()},
+            "menu_names": dict(self.menu_names),
             "pairing": self.pairing_info(),
             "paired": [
                 {"device_id": d, "device_name": e["device_name"], "token": e["token"]} for d, e in self.paired.items()
@@ -1345,6 +1413,7 @@ class TV:
         "hidden",
         "picture_mode",
         "menu",
+        "menu_names",
         "cast_name",
         "serial",
         "diid",
@@ -1440,6 +1509,26 @@ class TV:
                 need(path in leaves, "no stored leaf %r" % path)
                 need(self._check_value(leaves[path], v) is None, "%r does not take %r" % (path, v))
             return lambda: [self._set(p, v) for p, v in value.items()]
+        if key == "menu_names":
+            need(isinstance(value, dict), "{menu path: name, or null for the set's own}")
+            names = {}
+            for path, name in value.items():
+                clean = "/".join(p for p in str(path).split("/") if p)
+                need(clean != "" and self._node(clean) is not None, "no menu item %r" % path)
+                need(name is None or (isinstance(name, str) and name), "%r: a non-empty name or null" % path)
+                names[clean] = name
+
+            def rename():
+                pristine = build_menu()
+                for path, name in names.items():
+                    if name is None:
+                        self.menu_names.pop(path, None)
+                        name = self._node(path, pristine).name
+                    else:
+                        self.menu_names[path] = name
+                    self._node(path).name = name
+
+            return rename
         if key in ("cast_name", "serial", "diid", "model", "firmware", "api_version"):
             need(isinstance(value, str) and value, "a non-empty string")
             return lambda: self.identity.__setitem__(key, value)
@@ -1458,6 +1547,7 @@ class TV:
             "app": dict(self.app) if self.app else None,
             "inputs": {e["cname"]: {"label": e["label"], "hidden": e["hidden"]} for e in self.inputs},
             "menu": {path: node.value for path, node in self._stored_leaves()},
+            "menu_names": dict(self.menu_names),
             "paired": [
                 {"device_id": d, "device_name": e["device_name"], "token": e["token"]} for d, e in self.paired.items()
             ],
@@ -1481,6 +1571,8 @@ class TV:
         if mode is not None:
             changes["power_mode"] = "eco" if mode == POWER_MODES["eco"] else "quickstart"
         changes["menu"] = menu
+        if data.get("menu_names"):
+            changes["menu_names"] = data["menu_names"]
         self.patch(changes)
         self.app = data["app"] if self.input == CAST and isinstance(data.get("app"), dict) else self.app
         self.boot_until = 0.0

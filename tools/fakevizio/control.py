@@ -9,14 +9,15 @@ browser opens cannot reach it (no CORS, no DNS rebinding). It listens on loopbac
   GET    /health                  {"ok", "api_port", "api_url", "mdns_port"}
   GET    /state                   the TV (model.TV.snapshot()): power, power_mode, silent, booting_s,
                                   input, input_value, pending_input, inputs, volume, mute, app,
-                                  picture_mode, menu, pairing, paired (with tokens), options, demo, blank,
-                                  keys (count), violations, identity
+                                  picture_mode, menu, menu_names, pairing, paired (with tokens), options,
+                                  demo, blank, keys (count), violations, identity
   PATCH  /state  (or POST)        change it (model.TV.patch): {"power": false, "power_mode": "eco",
                                   "input": "hdmi2", "volume": 30, "mute": true, "app": {...} | null,
                                   "labels": {"hdmi2": "Blu-ray"}, "hidden": ["hdmi3"], "picture_mode":
-                                  "Game", "menu": {"timers/sleep_timer": "30 minutes"}, "cast_name": ...,
-                                  "serial", "diid", "model", "firmware", "api_version", "demo", "blank",
-                                  "options": {...}}; answers the new state
+                                  "Game", "menu": {"timers/sleep_timer": "30 minutes"}, "menu_names":
+                                  {"system/reset_and_admin/service_reset": "Reset TV"} (null: the set's own
+                                  name), "cast_name": ..., "serial", "diid", "model", "firmware",
+                                  "api_version", "demo", "blank", "options": {...}}; answers the new state
   GET    /pairing                 the session: open, pin, device_id, device_name, req_token,
                                   expires_in_s, attempts, foreign, woke, lockout_s
   POST   /pairing/open            {"device_id", "device_name"}: another app's pairing (starts get BLOCKED)

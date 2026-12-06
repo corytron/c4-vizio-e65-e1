@@ -129,7 +129,11 @@ actions.MENUS = {
 	{ feature = "input_at_power_on", kind = "list",
 		paths = { "system/power/input_at_power_on", "system/input_at_power_on" } },
 	{ feature = "restart", kind = "action",
-		paths = { "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv" },
+		paths = { "system/reset_and_admin/service_reset", "system/soft_power_cycle", "admin_and_privacy/soft_power_cycle",
+			"support/restart_tv" },
+		-- Paths adopted, and fired, only while the TV names the item as a
+		-- restart (restart_named): service_reset sits beside factory_reset.
+		named = { ["system/reset_and_admin/service_reset"] = true },
 		discover = { "system", "admin_and_privacy", "support" } },
 	{ feature = "sleep_timer", kind = "list", paths = { "timers/sleep_timer", "system/timers/sleep_timer" } },
 	{ feature = "blank_screen", kind = "action", paths = { "timers/blank_screen", "system/timers/blank_screen" } },
@@ -569,6 +573,8 @@ local function find_by_name(self, def, done)
 				return done(nil, nil, kind)
 			end
 			for _, item in ipairs(items or {}) do
+				say(self, "debug", "actions: %s: %s lists %s, %s", def.feature, menu, describe_item(menu, item),
+					tostring(field(item, "TYPE")))
 				if actions.restart_named(item) then
 					matches[#matches + 1] = { menu = menu, item = item }
 				end
@@ -650,6 +656,11 @@ local function probe_feature(self, def, done)
 			end
 			local item = find_item(r.items, path)
 			if not item then
+				return next_path()
+			end
+			if def.named and def.named[path] and not actions.restart_named(item) then
+				say(self, "warn", "actions: %s: %s is not named as a restart (%s): not used", def.feature, path,
+					tostring(identity.clean(field(item, "NAME"), 32)))
 				return next_path()
 			end
 			local entry = { found = true, path = path, type = text_of(field(item, "TYPE")),
@@ -893,7 +904,20 @@ function A:menu_action(feature, done)
 			done(false, kind)
 		end)
 	end
-	try(e.verb == "legacy")
+	local def = MENU_DEF[feature]
+	if not (def and def.named and def.named[e.path]) then
+		return try(e.verb == "legacy")
+	end
+	-- Read the item again right before firing: fired only while the TV still
+	-- names it as a restart (it sits beside factory_reset).
+	self._client:request(proto.menu_get(e.path), function(r)
+		local item = type(r) == "table" and r.ok and find_item(r.items, e.path) or nil
+		if not (item and actions.restart_named(item)) then
+			say(self, "warn", "actions: %s: %s does not read as a restart: nothing sent", feature, e.path)
+			return done(false, "not a restart")
+		end
+		try(e.verb == "legacy")
+	end)
 end
 
 -- Actions ------------------------------------------------------------------------
@@ -1003,7 +1027,15 @@ end
 ACT["Restart_TV"] = function(self)
 	with_menu(self, "Restart TV", "restart", function()
 		self:menu_action("restart", function(ok, detail)
-			report(self, ok and "Restart TV: the TV is restarting" or ("Restart TV: " .. tostring(detail)))
+			-- The E65-E1 drops off the network before it answers the PUT
+			-- (hardware 2026-12-06): a timeout there is the restart itself.
+			if ok then
+				report(self, "Restart TV: the TV is restarting")
+			elseif detail == "timeout" then
+				report(self, "Restart TV: the TV went silent, restarting")
+			else
+				report(self, "Restart TV: " .. tostring(detail))
+			end
 		end)
 	end)
 end

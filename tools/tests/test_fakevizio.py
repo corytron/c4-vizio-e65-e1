@@ -668,22 +668,57 @@ class MenuTest(PairedCase):
         self.tv.patch({"options": {"action_verb": "modify"}})
         self.assertEqual(call(self.tv, "PUT", M + "/" + path, action, self.token).result, "INVALID_PARAMETER")
 
-    def test_system_lists_reboot_tv_first_under_no_fixed_path_then_the_decoys(self):
+    def test_system_and_reset_and_admin_list_what_the_e65_lists(self):
+        system = [
+            ("service_check", "Check for Updates", model.ACTION),
+            ("system_information", "System Information", model.MENU),
+            ("menu_language", "Menu Language", model.LIST),
+            ("local_time_settings", "Time & Local Settings", model.MENU),
+            ("cec", "CEC", model.MENU),
+            ("power_mode", "Power Mode", model.LIST),
+            ("aspect_ratio", "Aspect Ratio", model.LIST_X),
+            ("cast_name", "Display Name", model.TEXT_ENTRY),
+            ("mobile_devices", "Mobile Devices", model.MENU),
+            ("accessibility", "Accessibility", model.MENU),
+            ("reset_and_admin", "Reset & Admin", model.MENU),
+        ]
+        reset_and_admin = [
+            ("factory_reset", "Reset to Factory Settings", model.ACTION),
+            ("service_reset", "Reboot TV", model.ACTION),
+            ("power_indicator", "Power Indicator", model.LIST),
+            ("system_pin", "System PIN code", model.PIN),
+            ("smart_interactivity", "Viewing Data", model.LIST),
+            ("advertising", "Advertising", model.MENU),
+            ("vizio_privacy_policy", "VIZIO Privacy Policy", model.ACTION),
+            ("store_demo", "Store Demo", model.LIST),
+        ]
         for tree in (S, M):
-            with self.subTest(tree=tree):
-                listing = call(self.tv, "GET", tree + "/system", token=self.token).body["ITEMS"]
-                first = (listing[0]["CNAME"], listing[0]["NAME"], listing[0]["TYPE"])
-                self.assertEqual(first, ("reboot_tv", "Reboot TV", model.ACTION))
-                kinds = {i["NAME"]: i["TYPE"] for i in listing}
-                self.assertEqual(kinds["Check for Updates"], model.ACTION)
-                self.assertEqual(kinds["Reset & Admin"], model.MENU)
-        inner = call(self.tv, "GET", S + "/system/reset_and_admin", token=self.token).body["ITEMS"]
-        self.assertEqual([(i["NAME"], i["TYPE"]) for i in inner], [("Reset TV to Factory Settings", model.ACTION)])
-        for fixed in ("system/soft_power_cycle", "admin_and_privacy/soft_power_cycle", "support/restart_tv"):
-            self.assertEqual(read(self.tv, self.token, fixed).status, 404, fixed)
+            for rel, want in (("system", system), ("system/reset_and_admin", reset_and_admin)):
+                with self.subTest(tree=tree, rel=rel):
+                    listing = call(self.tv, "GET", tree + "/" + rel, token=self.token).body["ITEMS"]
+                    self.assertEqual([(i["CNAME"], i["NAME"], i["TYPE"]) for i in listing], want)
+        reboot = item(read(self.tv, self.token, model.REBOOT_PATH))
+        self.assertEqual((reboot["NAME"], reboot["TYPE"]), ("Reboot TV", model.ACTION))
+        self.assertNotIn("VALUE", reboot)
+        self.assertNotIn("VALUE", item(read(self.tv, self.token, "system/reset_and_admin/system_pin")))
+        absent = ("system/reboot_tv", "system/soft_power_cycle", "admin_and_privacy",
+                  "admin_and_privacy/soft_power_cycle", "support", "support/restart_tv")  # fmt: skip
+        for path in absent:
+            self.assertEqual(read(self.tv, self.token, path).status, 404, path)
+
+    def test_display_name_and_store_demo_follow_the_identity_and_the_demo_flag(self):
+        self.assertEqual(item(read(self.tv, self.token, model.DISPLAY_NAME))["VALUE"], model.CAST_NAME)
+        self.assertEqual(modify(self.tv, self.token, model.DISPLAY_NAME, "Room B TV").result, "SUCCESS")
+        self.assertEqual(self.tv.identity["cast_name"], "Room B TV")
+        self.assertEqual(modify(self.tv, self.token, model.DISPLAY_NAME, "").result, "INVALID_PARAMETER")
+        self.assertEqual(item(read(self.tv, self.token, model.STORE_DEMO))["VALUE"], "Off")
+        self.tv.patch({"demo": True})
+        self.assertEqual(item(read(self.tv, self.token, model.STORE_DEMO))["VALUE"], "On")
+        self.assertEqual(self.tv.violations, [])
+        self.assertNotIn(model.DISPLAY_NAME, self.tv.snapshot()["menu"])
 
     def test_reboot_tv_powers_off_and_on(self):
-        path = "system/reboot_tv"
+        path = model.REBOOT_PATH
         h = item(read(self.tv, self.token, path))["HASHVAL"]
         r = call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
         self.assertEqual(r.result, "SUCCESS")
@@ -693,14 +728,46 @@ class MenuTest(PairedCase):
         call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
         self.assertEqual((self.tv.reboots, self.tv.power), (1, False))  # standby: SUCCESS, nothing done
 
-    def test_a_decoy_action_is_a_violation_and_the_factory_reset_acts(self):
-        for path in model.DANGEROUS_ACTIONS:
-            h = item(read(self.tv, self.token, path))["HASHVAL"]
-            call(self.tv, "PUT", M + "/" + path, {"REQUEST": "ACTION", "HASHVAL": h}, self.token)
-        self.assertEqual([v["kind"] for v in self.tv.violations], ["dangerous_action", "dangerous_action"])
+    def test_every_decoy_write_is_a_violation_and_the_factory_reset_acts(self):
+        values = {"T_LIST_V1": "On", "T_PIN_V1": "0000"}
+        for path in model.DANGEROUS_WRITES:
+            with self.subTest(path=path):
+                it = item(read(self.tv, self.token, path))
+                body = {"REQUEST": "MODIFY", "VALUE": values.get(it["TYPE"]), "HASHVAL": it["HASHVAL"]}
+                if it["TYPE"] == model.ACTION:
+                    body = {"REQUEST": "ACTION", "HASHVAL": it["HASHVAL"]}
+                call(self.tv, "PUT", M + "/" + path, body, self.token)
+                self.assertTrue(model.dangerous(path))
+        self.assertEqual([v["kind"] for v in self.tv.violations], ["dangerous_action"] * len(model.DANGEROUS_WRITES))
+        self.assertEqual([v["detail"].split()[1].rstrip(":") for v in self.tv.violations], list(model.DANGEROUS_WRITES))
         self.assertEqual(self.tv.reboots, 0)
         self.assertEqual(self.tv.snapshot()["paired"], [])  # the factory reset forgot every pairing
         self.assertEqual(self.tv.power_mode, "eco")
+        for path in (model.REBOOT_PATH, "system/power_mode", "system/cast_name", "system/reset_and_admin"):
+            self.assertFalse(model.dangerous(path), path)
+
+    def test_a_renamed_item_reads_renamed_in_both_trees_until_put_back(self):
+        path = model.REBOOT_PATH
+        self.tv.patch({"menu_names": {path: "Reset TV"}})
+        self.assertEqual(item(read(self.tv, self.token, path))["NAME"], "Reset TV")
+        static = call(self.tv, "GET", S + "/system/reset_and_admin", token=self.token).body["ITEMS"]
+        self.assertEqual({i["CNAME"]: i["NAME"] for i in static}["service_reset"], "Reset TV")
+        self.assertEqual(self.tv.snapshot()["menu_names"], {path: "Reset TV"})
+        data = json.loads(json.dumps(self.tv.to_persist()))
+        again, _ = make_tv()
+        again.load_persist(data)
+        self.assertEqual(again._node(path).name, "Reset TV")
+        self.tv.factory_reset()  # another firmware's names survive a factory reset
+        self.assertEqual(self.tv._node(path).name, "Reset TV")
+        self.tv.patch({"menu_names": {path: None}})
+        self.assertEqual(self.tv._node(path).name, "Reboot TV")
+        self.assertEqual(self.tv.menu_names, {})
+        self.tv.patch({"menu_names": {"/" + path + "/": "Reset TV"}})
+        self.tv.reset()
+        self.assertEqual((self.tv._node(path).name, self.tv.menu_names), ("Reboot TV", {}))
+        for bad in ({"system/nothing": "x"}, {"": "x"}, {path: ""}, {path: 7}, {"devices/name_input/hdmi1": "x"}, []):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.tv.patch({"menu_names": bad})
 
     def test_hashlist_and_unchecked_hashvals(self):
         r = read(self.tv, self.token, "audio/volume")
@@ -1154,6 +1221,9 @@ class ControlTest(ServerCase):
     def test_patch_state(self):
         status, body = self.control("PATCH", "/state", {"volume": 44, "input": "hdmi3"})
         self.assertEqual((status, body["state"]["volume"], body["state"]["input"]), (200, 44, "hdmi3"))
+        status, body = self.control("PATCH", "/state", {"menu_names": {model.REBOOT_PATH: "Reset TV"}})
+        self.assertEqual(body["state"]["menu_names"], {model.REBOOT_PATH: "Reset TV"})
+        self.assertEqual(json.loads(self.get(M + "/" + model.REBOOT_PATH)[2])["ITEMS"][0]["NAME"], "Reset TV")
         status, body = self.control("POST", "/state", {"mute": True})
         self.assertTrue(body["state"]["mute"])
         status, body = self.control("PATCH", "/state", {"volume": 444})

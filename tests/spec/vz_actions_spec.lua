@@ -677,6 +677,62 @@ describe("vz.actions", function()
 		end)
 	end)
 
+	describe("the E65-E1's Reset & Admin > Reboot TV (service_reset, hardware 2026-12-06)", function()
+		local PATH = "system/reset_and_admin/service_reset"
+
+		local function menus_with(name)
+			local menus = tv_menus()
+			menus[D .. "admin_and_privacy/soft_power_cycle"] = nil
+			menus[D .. PATH] = item({ CNAME = "service_reset", NAME = name, TYPE = "T_ACTION_V1", HASHVAL = 21 })
+			return menus
+		end
+
+		local function probe(a)
+			local result
+			a:probe(true, function(ok, kind) result = { ok, kind } end)
+			return result
+		end
+
+		it("adopts it while the TV names it Reboot TV, and fires it after reading the name again", function()
+			local menus = menus_with("Reboot TV")
+			local a, _, client = setup({ menus = menus })
+			assert.are.same({ true }, probe(a))
+			assert.are.equal(PATH, a:menu("restart").path)
+			local before = #client.requests
+			a:run("Restart TV")
+			local reread = false
+			for k = before + 1, #client.requests do
+				if client.requests[k].path == D .. PATH then
+					reread = true
+				end
+			end
+			assert.is_true(reread)
+			assert.are.equal(1, #client.sets)
+			assert.are.equal(D .. PATH, client.sets[1].put.path)
+		end)
+
+		it("does not adopt it under any other name", function()
+			for _, name in ipairs({ "Reset TV", "Reset to Factory Settings", "Reboot TV and Reset", "" }) do
+				local a, _, client = setup({ menus = menus_with(name) })
+				probe(a)
+				assert.are_not.equal(PATH, a:menu("restart").path, name)
+				a:run("Restart TV")
+				assert.are.same({}, client.sets, name)
+			end
+		end)
+
+		it("sends nothing when the item no longer reads as Reboot TV at the moment of firing", function()
+			local menus = menus_with("Reboot TV")
+			local a, _, client = setup({ menus = menus })
+			probe(a)
+			assert.are.equal(PATH, a:menu("restart").path)
+			menus[D .. PATH] = item({ CNAME = "service_reset", NAME = "Reset to Factory Settings", TYPE = "T_ACTION_V1",
+				HASHVAL = 22 })
+			a:run("Restart TV")
+			assert.are.same({}, client.sets)
+		end)
+	end)
+
 	describe("menu writes", function()
 		it("write a choice in the TV's own spelling, read back", function()
 			local a, _, client = setup()
@@ -802,6 +858,12 @@ describe("vz.actions", function()
 			a:run("Restart TV")
 			assert.are.equal(D .. "admin_and_privacy/soft_power_cycle", client.sets[1].put.path)
 			assert.are.equal("Restart TV: the TV is restarting", rows:last())
+		end)
+
+		it("Restart TV takes a timeout as the TV restarting, as the E65-E1 drops off before it answers", function()
+			local a, rows = setup({ set_answer = function() return { ok = false, kind = "timeout" } end })
+			a:run("Restart TV")
+			assert.are.equal("Restart TV: the TV went silent, restarting", rows:last())
 		end)
 
 		it("say pair first when there is no pairing", function()
