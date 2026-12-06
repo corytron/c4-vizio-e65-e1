@@ -146,6 +146,17 @@ describe("vz.rows", function()
 			assert.are.equal(40, chars(rows:get("Current App")))
 		end)
 
+		it("writes through a C4 that is userdata, as on the controller (hardware 2026-12-06)", function()
+			local written = {}
+			local proxy = newproxy(true)
+			getmetatable(proxy).__index = {
+				UpdateProperty = function(_, name, value) written[#written + 1] = { name, value } end,
+			}
+			local rows = rows_mod.new({ c4 = proxy, log = recording_log(), persist = memory_persist() })
+			rows:set("Status", "Paired, on")
+			assert.are.same({ { "Status", "Paired, on" } }, written)
+		end)
+
 		it("does not cut another owner's row at 40", function()
 			local rows = setup()
 			local macs = "00:00:5E:00:53:B1, 00:00:5E:00:53:B1 (Wi-Fi)"

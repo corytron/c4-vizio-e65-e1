@@ -323,7 +323,10 @@ function programming.add_variables(opts)
 		local added, result = pcall(c4.AddVariable, c4, v.name, value, v.type, true, false)
 		seeds.added[v.name] = added and result ~= false
 		if not seeds.added[v.name] and opts.log then
-			pcall(opts.log.warn, "programming: AddVariable %s failed: %s", v.name, tostring(result))
+			-- false from a pcall that ran is Director's answer for a variable
+			-- that already exists (a dev-loop reload: hardware 2026-12-06).
+			local say = (added and result == false) and opts.log.debug or opts.log.warn
+			pcall(say or opts.log.warn, "programming: AddVariable %s failed: %s", v.name, tostring(result))
 		end
 	end
 	return seeds

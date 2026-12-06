@@ -420,7 +420,9 @@ end
 
 local function c4_call(self, method, ...)
 	local c4 = c4_of(self)
-	if type(c4) ~= "table" or type(c4[method]) ~= "function" then
+	-- C4 is userdata on the controller, not a table (hardware, OS 3.4.3,
+	-- 2026-12-06): test only that the method is there.
+	if c4 == nil or type(c4[method]) ~= "function" then
 		return false, "no C4:" .. method
 	end
 	return pcall(c4[method], c4, ...)
