@@ -18,8 +18,17 @@ TV: the projector's rows become TV rows, the projector-only rows are dropped
 (section 3.9). The evidence behind the TV-specific applications is
 [`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md)
 (the proxy contract) and [`research/01-smartcast-api.md`](research/01-smartcast-api.md)
-(the TV's API). Since nothing is designed yet, **every row reads Open**;
-section 6 says how statuses change.
+(the TV's API).
+
+**Where it stands (2026-12-05, #2).** Version 1 is designed and built:
+[`v1-design.md`](v1-design.md), section 9, says row by row how v1 meets each
+row that applies, and in which module;
+[`smartcast-client-design.md`](smartcast-client-design.md) and
+[`icons-design.md`](icons-design.md) answer for their own parts. Section 7
+holds the departures, D1 to D6. The Status column below still reads
+**Open** on every row: a status moves, as section 6 says, in the pull
+request that brings its evidence (a spec, a `file:line` or a hardware
+record), and the checks of section 5 have not run yet.
 
 Everything here is in our own words. Only the names of commands,
 notifications, capabilities, properties, functions and XML elements are
@@ -349,26 +358,48 @@ with probe packages that are never the real driver's file.
 
 ## 7. Departures
 
-None yet. Candidates the v1 contract must decide, each forced by a fact of
-section 2:
+D1 to D6 were recorded on 2026-12-05 from the v1 contracts and code (#2):
+D1 from [`v1-design.md`](v1-design.md) decision D11, D2 from
+[`icons-design.md`](icons-design.md) section 8, and D3 to D6 from what
+`vz/power.lua` and `vz/address.lua` build and their header comments call
+departures. These numbers are this checklist's own, never reused, and are
+not the v1 contract's decision numbers (D1 to D21 there, cited below as
+"v1 decision"). [`v1-design.md`](v1-design.md) section 9 names them where
+it goes through the rows.
 
-- **TLS verification off for the TV** (T95): the certificate names the
-  platform and its issuer is never sent, so nothing can be verified (R01
-  §1.2; ECT Q6). Mitigation: T96's identity rule.
-- **`OFF` from confirmed silence in Eco mode** (T4, T21): an Eco-mode TV is
-  silent when off, so silence is the only evidence (as AWOL's D1).
-- **A navigation or volume hold as a paced repeat of presses** (T11, T12):
-  the API has no repeating key hold (R01 §4). This may meet T11 as written
-  (the hold repeats until its stop) and need no departure.
-- **Icon style** (T63): the owner's low-poly style rather than Control4's
-  smooth vector look, if he keeps it for this project (as AWOL's D4).
+**The rule and the table agree as follows.** `CLAUDE.md` allows a
+departure only where the TV cannot do what Control4 expects. **D1 and D3
+meet that**: the TV forces them. **D6** rests on Control4's side: whether a
+driver's own write to a binding's address sticks is not documented and not
+measured (section 4.1, item 8), so v1 keeps the address in a property.
+**D2, D4 and D5 do not**: none is a limit of the TV. D2 stands as the
+owner's choice of the look for his drivers, as section 6 requires of a
+departure for any other reason, and goes if he withdraws it. D4 and D5
+follow choices the owner made for his AWOL projector driver and were
+decided here without asking him while he was away (v1 decisions D12 and
+D15); they stand until he confirms or reverses them in issue #7.
+
+| Id | Rows | What the driver does instead | Why | Decided by |
+|---|---|---|---|---|
+| D1 | T95 | **TLS verification off for the TV.** Every transfer to the TV is made with `ssl_verify_peer` and `ssl_verify_host` off (`vz/client.lua`), and the TV is the only host the driver talks to. Mitigation, T96: nothing that carries the token goes to an address until an unauthenticated identity read there has answered with the paired TV's serial number and device id (`vz/address.lua`), so the identity check, not the certificate, decides where the token may go. | The TV's certificate names the platform (`SX7.prod.vizio.com`), not the set, and its private VIZIO issuer is never sent: neither the chain nor the host name can be verified (section 2; R01 §1.2; ECT Q6). | The TV's limits; the v1 contract's decision D11 (2026-12-05), made while the owner was away and open to his reversal in issue #7 |
+| D2 | T63 | **The icon's style is not Control4's.** Snap One asks for icons in Control4's look, smooth vector artwork, so that they appear native. This icon meets the template's rules in subject and function (the TV's own recognisable shape, a slim-bezel panel on two splayed feet, in dark device colours, simplified into facets, made from numbers and not a photo, centred, with a soft shadow, no text or logo) and departs in its style alone: a crisp, faceted low-poly figure rendered as a raster. | Not a limit of the TV: the owner's choice of the look for his drivers (AWOL's D4, narrowed; his brief for this driver). | The owner's choice, recorded by [`icons-design.md`](icons-design.md) (decision I8, section 8); the look itself is his to approve before a release ships it (section 7 there) |
+| D3 | T4, T21 | **`OFF` from confirmed silence in Eco mode.** An Eco-mode TV is silent when off, so `vz/power.lua` takes silence (two reads in a row without an answer) as off after the driver's own power-off, when the TV was already off, or while the TV's Power Mode reads Eco; any other silence leaves the state Unknown, never Off, and shows on Status, the `ONLINE` variable and the Went Offline event. The manual says that in Eco mode Control4 cannot tell a TV that is off from one that is unplugged. | In Eco mode the TV leaves the network when off: nothing tells standby from unplugged, so silence is the only evidence (section 2; R02 §9.4; ET P3, P11; as AWOL's D1). | The TV's limits; `vz/power.lua` (its header) |
+| D4 | T3, T76 | **The start-up guard and the resumed power-on.** An `ON` that arrives in the first 30 s after a Director start, while the TV is off, is ignored, logged with its reason (`STARTUP_GUARD_MS`); `OFF` and inputs are obeyed. A power-on that a driver update interrupted is finished after the update (a persisted intent, compared once at start). Everything else at start is reads only. | Not a limit of the TV. A power cut at night, or a Director restart, must never switch the TV on in an empty room, and whether Director replays a room's `ON` at start is undocumented (EC4 Q10, K10); a power-on cut short by an update should still land (EC4 Q9). The owner chose both for his AWOL driver (its D2 for the guard). | v1 decision D12 (2026-12-05), made without asking the owner, following his AWOL choices; open to his reversal in issue #7 |
+| D5 | T4 | **`Power On Delay (s)` holds the proxy's `ON`.** A dealer setting, 0 to 30 s, default 0 (no delay, no departure): the proxy is told `ON` that long after the TV reads on, for a source whose HDMI handshake needs the TV settled. The driver's own rows, variable and events are never held. `vz/power.lua` lists it as a departure without naming a row; T4 asks that `ON` follow the state the TV has shown, which a delayed `ON` still does, late. | Not a limit of the TV: a dealer setting the owner asked for on his AWOL driver (R02 §9.4). | v1 decision D15 (2026-12-05), made without asking the owner; open to his reversal in issue #7 |
+| D6 | T81 (and T64) | **No `SetBindingAddress`.** The address lives in the `TV Address` property, found and followed by `vz/address.lua`; no static network connection is declared, so there is no binding to move and no `OnNetworkBindingChanged` to answer. Composer's Network page does not show the TV's address. | Control4's documentation does not say whether a driver's own write to a static binding shows on the Network page or survives a restart or an update (section 4.1, item 8; AWOL K3, unmeasured), while the property shape works on this controller for the owner's Hue and Apple TV drivers (R02 §11.3, §11.4). A static connection can be added in a later release, never removed (T82). | v1 decision D2 (2026-12-05), made without asking the owner; open to his reversal in issue #7 |
+
+**Holds** (T11, T12) were a candidate too: the API has no repeating key
+hold (R01 §4), so a held arrow repeats a press every 400 ms and a held
+volume key one step per answered request, until its `STOP_` or a cap
+(10 s; 50 steps or 15 s; v1 decision D14). Built that way, the hold repeats
+until its stop, which may meet T11 as written and need no departure.
 
 ## 8. What was not carried over from the display checklist
 
 | AWOL rows | Topic | Why not here |
 |---|---|---|
 | A66 | Light-source hours, laser warnings, error status | A projector's; the TV reports no such counters (section 2). |
-| A3, A72 (departure D2) | Ignoring an `ON` in the first 30 s after a Director start | Not carried as a rule: whether to keep that guard is this project's open question EC4 Q10 (row T76 covers start-up). |
+| A3, A72 (departure D2) | Ignoring an `ON` in the first 30 s after a Director start | Not carried as a rule at the port: whether to keep that guard was this project's open question EC4 Q10 (row T76 covers start-up). **Superseded 2026-12-05:** v1 decision D12 keeps it, as this checklist's departure D4 (section 7). |
 | A11 (departure D5) | A d-pad hold as one press on the `projector` proxy | The `tv` proxy documents the `STOP_` forms (T11). |
 | A23 (departure D6) | TV capability names under the `projector` proxy | This driver uses `tv` (T1). |
 | A76 to A77's PJLink specifics, AF rules on ARP confirmation and UDP 4352 sharing | PJLink search and notifications | The TV announces itself by mDNS with its MACs and device id; its identity is read over HTTPS (T96, T97). |

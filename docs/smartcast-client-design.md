@@ -106,3 +106,22 @@ Tests: `tools/tests/test_fakevizio.py` (unittest), run by `tools/check.sh`'s pyt
 ## 3. Done
 
 `tools/check.sh` passes. Each module's spec covers every rule of section 1 that applies to it. No file outside the owner's list is touched.
+
+## 4. Control4 guidelines
+
+Added 2026-12-05, after the build: the rows of [`c4-av-guidelines.md`](c4-av-guidelines.md) that the first wave's modules meet, as the code stands. The Control4 side (the proxy, Composer, programming) is [`v1-design.md`](v1-design.md) section 9, which covers every row; nothing here is verified on hardware yet.
+
+| Row | How the first wave meets it | Where |
+| --- | --- | --- |
+| T2, T73 | One request in flight per TV, each waiting for its answer or a 5 s time-out; levels and inputs coalesce, key presses queue (at most 32) (rule 2). | `vz/queue.lua`, `vz/client.lua` |
+| T72 | The poll is the heartbeat: 10 s on, 30 s in standby, 60 s silent, 1 s for 15 s after a command; two failed ticks in a row make the TV unreachable and its power Unknown, never Off. | `vz/poller.lua` |
+| T74 | Every request is an asynchronous `C4:url` transfer and every wait a timer; no LuaSocket, nothing called at load time (rule 1). | `vz/client.lua` |
+| T4, T13, T23 | Every state-changing request is read back, and an absolute one retried once on a mismatch (rule 3), so the Control4 side reports the TV's answer, never the command. | `vz/client.lua` (`set`) |
+| T80 | The TV's wired and Wi-Fi MACs are read from its mDNS announcement, for Wake-on-LAN. | `vz/mdns.lua`, `vz/discovery.lua` |
+| T95 | **Departure D1** of the checklist: peer and host verification off for the TV (rule 7), the only host the client talks to; a time-out on every transfer. | `vz/client.lua` |
+| T96 | The token goes only into the `AUTH` header of a request to the address the caller gives, read on every request; the identity check (an unauthenticated device-information read compared with the stored serial number and DIID) is what lets the caller give it. | `vz/client.lua`, `vz/identity.lua` |
+| T97 | A DNS-SD query for `_viziocast._tcp` over the documented UDP calls, on one fixed dynamic binding (6008); the sweep of the subnet runs only on a click, at most hourly. | `vz/mdns.lua`, `vz/discovery.lua`, `src/common/mdns.lua` |
+| T98 | No `/pairing/*` call on the client's own initiative (rule 6). | `vz/proto.lua`, `vz/client.lua` |
+| T101 | Power keys go only after a fresh power read, never the toggle (rule 4), so a power-on that did not land shows in the next read. | `vz/proto.lua`, `vz/client.lua` |
+| T102 | Menu writes carry a value and the item's fresh `HASHVAL`; the values come from the TV's own option lists, which the Control4 side checks (`vz/actions.lua`). | `vz/proto.lua`, `vz/client.lua` |
+| T103 | The key table (`vz.keys`), without the store-demo key (4,17) (rule 5), and the app catalogue shipped in the driver (`vz.apps`, rule 8) give the programming commands their lists. | `vz/keys.lua`, `vz/apps.lua` |

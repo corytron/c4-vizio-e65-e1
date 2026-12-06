@@ -68,8 +68,8 @@ jobs:
 
       # lua-limits compiles every src/ Lua file with luac5.1 (the lua5.1 package
       # installs it) and fails when a function nears Lua 5.1's limits of 200
-      # locals or 60 upvalues (tools/lua_limits.py). The project has no
-      # end-to-end harness yet, so there is no e2e check to run here.
+      # locals or 60 upvalues (tools/lua_limits.py). The e2e check
+      # (tools/e2e_tv.sh) needs listening sockets and runs on the VM only.
       - name: Lint, test and check the Lua limits (luacheck, busted, luac5.1)
         run: tools/check.sh --strict --only lua-lint lua-test lua-limits
 

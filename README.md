@@ -12,11 +12,13 @@
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
 [Code of conduct](CODE_OF_CONDUCT.md) · [License](LICENSE) and [notice](NOTICE)
 
-> **Not ready for use: there is no release yet, so do not install anything
-> from this repository.** The project was set up on 2026-12-05. The research
-> on the TV's local API and on the corner cases on both sides is under way;
-> the driver itself is not written, and no build of it talks to a TV yet.
-> This page says what the driver is meant to do;
+> **Work in progress towards a first beta, not yet tested on a TV.** There
+> is no release, not even a beta for testers, so do not install anything
+> from this repository yet. Version 1 was researched and built on
+> 2026-12-05 ([#2](https://github.com/corytron/c4-vizio-smartcast/issues/2),
+> pull request [#6](https://github.com/corytron/c4-vizio-smartcast/pull/6))
+> and is tested only against an imitation of the TV and of Control4; the
+> checks on the author's TV and controller come next, then a first beta.
 > [`docs/status.md`](docs/status.md) says where it stands.
 
 A Control4 DriverWorks driver for **VIZIO SmartCast TVs**, meant to be the
@@ -33,49 +35,106 @@ not affiliated with, endorsed by or supported by VIZIO or Snap One
 (Control4); see
 [License, trademarks and provenance](#license-trademarks-and-provenance).
 
-## What it is meant to do
+## What it does
 
-The details, and every name below, are settled by the v1 contract, written
-under [`docs/`](docs/README.md) before any code; until then this is the plan,
-not the description of a driver.
+What version 1 does, as its contract
+([`docs/v1-design.md`](docs/v1-design.md)) settles it; the driver's
+Documentation tab in Composer
+([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html))
+is the full manual for owners and dealers. **Not yet verified on
+hardware:** the driver is tested against an imitation of the TV and of
+Control4, and the checks on the author's TV and controller are still to
+come
+([what waits for them](src/vizio_smartcast/www/documentation.html#notyet)).
 
-- **A Control4 TV like Control4's own.** The driver takes Control4's `tv`
-  proxy, so the TV sits in rooms, Navigators and programming the way
-  Control4's own TV drivers do, and follows Control4's published guidance
-  for AV devices.
-- **Power, inputs, volume and mute** over the TV's local API, with the TV's
-  real state read back from the TV.
-- **Paired once**, with the PIN the TV shows; the auth token the TV hands
-  out is kept in the driver's encrypted storage on the controller, never in
-  a Composer property.
-- **Careful automation.** What the driver does on its own (finding the TV
-  again after an address change, reconnecting, following the TV's state)
-  is decided case by case in its contract, from the corner cases on the TV
-  and the Control4 side, before it is built.
-- **Local only.** The driver talks to the TV over your own network, never
-  through a cloud service or a VIZIO account. IR only where the network
-  cannot do the job, and nothing relies on HDMI CEC.
+**In Control4** the device is a TV (Control4's `tv` proxy), in rooms,
+Navigators and programming like Control4's own TV drivers:
 
-Control4 stays the source of truth: the room's sources, power and volume
-are Control4's to orchestrate.
+- **Power on and off** with discrete commands only, each confirmed by
+  reading the TV's power state back; Control4 is told the TV is on only
+  once the TV says so. A power-on that has not landed after 20 seconds is
+  not reported as on: `Status` says why and an event fires. Wake-on-LAN,
+  to both of the TV's MAC addresses, when the TV does not answer.
+- **Inputs** HDMI 1 to HDMI 4 and Component, chosen by Control4's routing,
+  each switch read back.
+- **Volume and mute** when the TV is the room's audio end point: the level
+  0 to 100 for sliders, steps, held buttons that ramp, discrete mute, all
+  read back.
+- **The TV's real state** (power, input, the app on screen, volume and
+  mute, its power mode) in Composer, on Navigators and in programming; a
+  change made with the VIZIO remote, a cast or a CEC device shows within
+  about 10 seconds while the TV is on.
+- **The remote and the TV's menus**: the arrows, OK, Back, Menu, Info,
+  Home, Exit, captions, transport, channel, picture-mode and wide keys,
+  digits and typed text; picture mode, blank screen and the sleep timer by
+  command.
+- **Apps**: launch any of the fifty apps of the built-in list (Netflix,
+  YouTube, Prime Video, Disney+, Hulu and more) or any other app by its
+  ids; the app on screen is shown. Apps as Control4 sources come in a
+  later release.
+- **Programming**: 14 events (among them the TV turned on or off, or its
+  input changed, outside Control4; went offline; pairing lost; power-on
+  failed), 8 variables, 5 conditionals, and commands for all of the above.
+
+**Set-up:**
+
+- Add the device to the TV's room. The driver **finds the TV by itself**
+  (mDNS, the way VIZIO's own app does), checks it by its serial number and
+  device id, and **follows it** to a new address; a typed address always
+  wins, and `Find And Follow Address` switches the automation off.
+- **Pair it once:** click `Pair TV`, read the PIN on the TV, run `Enter PIN`
+  with it. The auth token the TV hands out is kept in the controller's
+  encrypted storage, never in a property, a log or the project, and is
+  sent only to an address that has just answered as the paired TV.
+- **Quick Start, not Eco:** in Eco (the factory setting) the TV leaves the
+  network when off, so nothing can switch it on over the network; in Quick
+  Start it stays reachable. The driver shows the TV's `Power Mode`, says
+  so when Eco blocks a power-on, and offers a one-click `Use Quick Start
+  Mode`; it never changes the setting by itself, because Quick Start
+  raises the TV's standby power.
+- **Sound:** optical works without CEC; HDMI ARC is the TV's own setting
+  and needs its CEC to allow ARC. The driver declares both outputs and
+  relies on neither.
+
+**What it never does:** no HDMI-CEC, no IR, no internet, cloud or VIZIO
+account; it never pairs by itself (a PIN appears only on a click); it never
+sends the remote code that starts the store demo mode on 2017 sets, nor the
+power toggle; it never changes the TV's settings, picks a source, or turns
+a room on or off by itself; a start-up or an update sends the TV nothing
+that changes it.
+
+**Which TVs:** VIZIO SmartCast TVs with the SmartCast interface on port
+7345, from 2016 sets on firmware from the March 2018 update onwards to
+current models. Written for the author's 2017 E65-E1, where it is first
+checked; other models are expected to work, since the driver measures what
+each TV offers. Control4 OS 3.3.0 or newer.
 
 ## Status and compatibility
 
-The driver does not run anywhere yet. [`docs/status.md`](docs/status.md) is
-the one-page current state: what the house runs, what this repository has
-built, and what is open. Every open item is an
-[issue](https://github.com/corytron/c4-vizio-smartcast/issues); what each
-release changed will be in the [changelog](CHANGELOG.md).
+Version 1 is built and tested against an imitation of the TV and of
+Control4, but does not run on any TV or controller yet: the first checks on
+the author's TV and controller come before a first beta.
+[`docs/status.md`](docs/status.md) is the one-page current state: what the
+house runs, what this repository has built, and what is open. Every open
+item is an [issue](https://github.com/corytron/c4-vizio-smartcast/issues);
+what each release changed will be in the [changelog](CHANGELOG.md).
 
 ### What you need
 
-Expected, to be confirmed by the v1 contract and by testing:
+As the v1 contract ([`docs/v1-design.md`](docs/v1-design.md)) settles it;
+testing on hardware may still change it:
 
-- A Control4 controller on OS 3.x or 4.x, and Composer Pro. The driver will
-  declare a minimum OS version and justify it; the skeleton declares 3.3.0
-  as a stand-in. The author's controller runs OS 3.4.3.
-- A VIZIO SmartCast TV on the controller's network, on Ethernet or Wi-Fi.
-  Which models and firmware versions work is settled by testing.
+- A Control4 controller on **OS 3.3.0 or newer** (3.x or 4.x), and Composer
+  Pro. The driver declares 3.3.0 as its minimum: everything it uses is
+  older except the order of its actions (`sort_order`), which came with
+  3.3.0. The author's controller runs OS 3.4.3; OS 4.x is not yet tested.
+- A VIZIO SmartCast TV with the SmartCast interface on port 7345 (2016 sets
+  on firmware from the March 2018 update onwards, and later sets), on the
+  controller's network segment (across a router only with a typed address,
+  without following or Wake-on-LAN), on Ethernet (best) or Wi-Fi, set to the
+  **Quick Start** power mode so that it can be switched on over the
+  network. The driver is first checked on the author's 2017 E65-E1; other
+  models are expected to work.
 - No internet access and no VIZIO account.
 
 ### Limits
@@ -144,11 +203,13 @@ go back, and how to report with the
 
 ## Install in Composer Pro
 
-Not yet: there is no release. When there is, the driver's **Documentation**
-tab in Composer
-([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html),
-which today says that the driver is not ready) will be the owner's manual.
-Install and update through **Driver > Add or Update Driver or Agent...**.
+Not yet: there is no release to install ([Download](#download)). The
+driver's **Documentation** tab in Composer
+([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html))
+is the owner's manual: setting up the TV (Quick Start, sound, CEC), adding
+the device and pairing it, its connections, properties, actions and
+programming, and what still waits for a check on hardware. Install and
+update through **Driver > Add or Update Driver or Agent...**.
 
 ### Updating
 
@@ -166,9 +227,12 @@ effect at once.
 
 ## Documentation
 
-- **In Composer.** The device's Documentation tab will be the full owner's
-  manual (`src/vizio_smartcast/www/documentation.html`); it ends with the
-  full list of releases.
+- **In Composer.** The device's Documentation tab is the full manual for
+  owners and dealers
+  ([`src/vizio_smartcast/www/documentation.html`](src/vizio_smartcast/www/documentation.html)):
+  setting up the TV, adding and pairing it, connections and rooms, every
+  property, action and programming item, privacy, troubleshooting and
+  limits; it ends with the full list of releases.
 - **[`CHANGELOG.md`](CHANGELOG.md)**: every release and what it changed.
 - **[`docs/status.md`](docs/status.md)**: what runs and what is open.
 - **[`docs/`](docs/README.md)**: the design notes behind the driver: the
@@ -239,13 +303,22 @@ their tools.
 ### Repository layout
 
 ```
-src/common/             the author's shared Lua modules (log, num, dispatch; devloop for development
-                        builds only), staged into the package as common/; build.sh adds
-                        build_version.lua, and the dev key to a development build
-src/vizio_smartcast/    the driver: driver.lua, driver.xml, vz/ (its modules), www/ (its
-                        Documentation tab); a skeleton until the v1 contract
-tests/                  busted specs (spec/) and the fake DriverWorks runtime (helpers/)
-tools/                  build.sh; check.sh (every check, as CI runs it) and setup-checks.sh (its
+src/common/             the author's shared Lua modules (log, num, dispatch, mdns; devloop for
+                        development builds only), staged into the package as common/; build.sh
+                        adds build_version.lua, and the dev key to a development build
+src/vizio_smartcast/    the driver: driver.lua (the wiring), driver.xml (the tv proxy, connections,
+                        capabilities, properties, actions, programming), www/ (the Documentation
+                        tab and the icons) and vz/, its modules: the SmartCast client (proto,
+                        keys, apps, client, queue, poller), finding the TV (mdns, discovery,
+                        identity, address), pairing and the token (pairing, store), the Control4
+                        side (tvproxy, inputs, holds, power), Composer and programming (rows,
+                        programming, actions)
+tests/                  busted specs (spec/), the fake DriverWorks runtime and the loopback network
+                        helper (helpers/), the end-to-end scripts (e2e/)
+tools/                  fakevizio.py and fakevizio/ (a fake VIZIO TV for the specs and end-to-end
+                        runs); e2e_tv.sh (the driver's Lua against the fake TV, on the VM only);
+                        icons/ (the icons' renderer and checker); build.sh; check.sh (every
+                        check, as CI runs it, plus e2e on the VM) and setup-checks.sh (its
                         tools, the Python ones hash-pinned in requirements-checks.txt); parallel.py
                         (luacheck, busted and the Python tests on every core); lua_limits.py;
                         deploy.py (the house: release download and verification, the deployment

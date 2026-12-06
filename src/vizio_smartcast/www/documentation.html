@@ -3,7 +3,10 @@
 <head>
 <!-- Ported from corytron/c4-appletv-companion@9aaa899
      src/appletv_companion/www/documentation.html (that project's scaffold
-     manual): the layout and style kept, the text this driver's. -->
+     manual): the layout and style kept. The order of the sections follows
+     the owner's tv-proxy manual, corytron/c4-awolvision-driver@e6b117d
+     src/awol_ltv3500/www/documentation.html; the text is this driver's,
+     written from docs/v1-design.md (#2). -->
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>VIZIO SmartCast TV driver - documentation</title>
@@ -11,41 +14,470 @@
 body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.45; color: #222; background: #fff; margin: 16px 24px; max-width: 900px; }
 h1 { font-size: 22px; margin: 0 0 4px 0; }
 h2 { font-size: 17px; margin: 26px 0 8px 0; padding-bottom: 3px; border-bottom: 1px solid #c8c8c8; }
+h3 { font-size: 15px; margin: 18px 0 6px 0; }
 p { margin: 8px 0; }
-ul { margin: 6px 0 10px 0; }
+ul, ol { margin: 6px 0 10px 0; }
 li { margin: 3px 0; }
 table { border-collapse: collapse; margin: 10px 0 16px 0; }
 th, td { border: 1px solid #b8b8b8; padding: 4px 8px; vertical-align: top; text-align: left; }
 th { background: #ececec; }
 code { font-family: Consolas, "Courier New", monospace; font-size: 13px; background: #f2f2f2; padding: 0 3px; }
 .note { background: #f6f6ea; border: 1px solid #d8d8c0; padding: 6px 10px; margin: 10px 0; }
+.subtitle { color: #555; margin: 0 0 14px 0; }
+.toc li { margin: 2px 0; }
+.tbc { background: #fbe7c6; border: 1px solid #d9a95b; padding: 0 4px; font-size: 12px; font-weight: bold; white-space: nowrap; }
 .caption { font-size: 12px; color: #555; margin: 18px 0 0 0; }
 </style>
 </head>
 <body>
 
 <h1>VIZIO SmartCast TV</h1>
+<p class="subtitle">Controls one VIZIO SmartCast TV from Control4 over the home network: power on and off, its inputs, its volume and mute, the keys of its remote, its apps and a few of its picture settings, with the TV's real state read back from the TV. In Control4 the device is a TV, like Control4's own TV drivers. It finds the TV by itself, follows it to a new address, and is paired once with the PIN the TV shows. Free and open source; neither VIZIO's nor Control4's own driver.</p>
 
-<div class="note"><b>Not ready for use.</b> This build is the first step of a new, community-written driver for VIZIO SmartCast TVs: it proves that the driver can be built, tested and packaged, and it does not talk to a TV. Do not add it to a project. What the driver will do is being written down as its first contract; nothing on this page describes it yet. This is neither VIZIO's nor Control4's own driver.</div>
+<div class="note"><b>Not yet verified on hardware.</b> This driver was written from the TV's documented and observed behaviour and tested against an imitation of the TV and of Control4. The checks on a real TV and controller are still to come, so some details may change in the first releases. What still waits for a check is marked <span class="tbc">Not yet verified</span> where it is described, and listed under <a href="#notyet">Not yet verified on hardware</a>.</div>
 
-<h2>What the driver is for</h2>
-<p>The driver is meant to control a VIZIO SmartCast TV from Control4 the way Control4's own TV drivers do: power, inputs, volume and mute, and the TV's state shown back in Control4, read from the TV itself. It will talk to the TV over its own API on the local network only: no cloud service, no VIZIO account, IR only where the network cannot do the job, and nothing that relies on HDMI-CEC. It is free and open source.</p>
+<h3>Contents</h3>
+<ol class="toc">
+<li><a href="#about">What the driver does, and what it does not</a></li>
+<li><a href="#compat">Which TVs and controllers</a></li>
+<li><a href="#tvsetup">Setting up the TV: Quick Start, sound and CEC</a></li>
+<li><a href="#setup">Adding the TV in Composer</a></li>
+<li><a href="#wiring">Connections and rooms</a></li>
+<li><a href="#everyday">Power, inputs, volume, keys and apps</a></li>
+<li><a href="#properties">Properties</a></li>
+<li><a href="#actions">Actions</a></li>
+<li><a href="#programming">Programming</a></li>
+<li><a href="#privacy">Privacy and security</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#changelog">Changelog</a></li>
+</ol>
 
-<h2>What this build does</h2>
-<p>Nothing that reaches a TV. It has no connections, actions, events or programming, and shows no device on Navigators. Its <b>Properties</b> tab has two rows:</p>
+<h2 id="about">1. What the driver does, and what it does not</h2>
+<p>The driver talks to the TV directly, over the TV's own HTTPS interface on the local network (SmartCast, TCP port 7345). It never uses the internet, so Control4 keeps working when the internet is down. In Control4 the device takes Control4's <b>TV</b> type, so it goes into rooms, Navigators and programming the way Control4's own TV drivers do.</p>
+
+<h3>What it does</h3>
+<ul>
+<li><b>Power on and off</b>, with discrete on and off commands only, each confirmed by reading the TV's power state back. Control4 is told the TV is on only once the TV says so (section 6). Switching the TV on over the network needs the TV's <b>Quick Start</b> power mode (section 3).</li>
+<li><b>Inputs</b> HDMI 1 to HDMI 4 and Component, chosen by Control4's own routing when a source is picked in a room; each switch is read back from the TV.</li>
+<li><b>Volume and mute</b> when the TV is the room's audio end point: the level from 0 to 100 for Navigator sliders, single steps, held buttons that ramp, and mute on and off, all read back from the TV.</li>
+<li><b>The TV's real state</b>: power, input, the app on screen, volume and mute, and the TV's power mode, read from the TV and shown in Composer, on Navigators and to programming. A change made with the VIZIO remote, by a cast or by an HDMI-CEC device shows within about 10 seconds while the TV is on.</li>
+<li><b>The remote</b>: the arrows, OK, Back, Menu, Info, Home, Exit, captions, play, pause, fast forward and rewind, channel, picture mode and wide keys, the digits and typed text, from programming and from Control4 remotes when they reach the TV (section 6).</li>
+<li><b>Apps</b>: launches any of the fifty SmartCast apps of the driver's built-in list (Netflix, YouTube, Prime Video, Disney+ and others), or any other app by its two numbers, and shows which app is on screen.</li>
+<li><b>Picture settings by command</b>: the picture mode (from the TV's own list), blank screen (picture off, sound on) and the sleep timer.</li>
+<li><b>Programming</b>: 14 events (among them the TV turned on or off, or its input changed, outside Control4), 8 variables, 5 conditionals and commands for everything above (section 9).</li>
+<li><b>Finds the TV by itself</b> when the device is added, and <b>follows it</b> when its address changes, after checking that it is the same TV by its serial number and device id (section 4).</li>
+<li><b>Paired once</b>, with the PIN the TV shows when you click <b>Pair TV</b>. The key the TV hands out is kept encrypted on the controller, never in a property or the log (section 10).</li>
+<li><b>Says what it is doing and what to do</b> in <b>Status</b>, <b>Last Action</b>, <b>Pairing</b> and <b>Power Mode</b>, and offers <b>Test Connection</b> and a <b>Diagnostics</b> report without private data.</li>
+</ul>
+
+<h3>What it does not do</h3>
+<ul>
+<li><b>No HDMI-CEC.</b> The driver never uses CEC and never changes the TV's CEC setting: Control4 runs the power, the inputs and the sound. A CEC device can still switch the TV; the driver then reports what happened (section 3, "CEC").</li>
+<li><b>No IR.</b> Everything goes over the network. A TV in Eco power mode cannot be switched on over the network, and this release has no IR fallback for it (section 3).</li>
+<li><b>No internet, no VIZIO account, no cloud.</b> The list of apps is built into the driver; nothing is ever fetched.</li>
+<li><b>It never pairs by itself.</b> A PIN appears on the TV only when you click <b>Pair TV</b>. A pairing the TV no longer accepts is reported, never repaired by putting a PIN on the screen in the middle of a film.</li>
+<li><b>Two remote codes are never sent</b>: the one that starts the store demo mode on 2017 sets, and the power toggle. Power goes only by the discrete on and off codes, each right after a fresh read of the TV's power state.</li>
+<li><b>It never changes the TV's own settings by itself.</b> Power mode, power-on input, picture, sound and network settings change only when you click an action that names the change (<b>Use Quick Start Mode</b>, <b>Use Last Input At Power On</b>) or a programming line you wrote runs.</li>
+<li><b>It never acts on the room.</b> It does not pick a source, turn a room on or off, or switch the TV back when someone uses the VIZIO remote. Starting, restarting and updating the driver send the TV nothing that changes it, except to finish a power-on that an update interrupted.</li>
+<li><b>No channels.</b> The E65-E1 has no tuner. Channel buttons reach the TV as its channel keys, which may act inside some apps.</li>
+<li><b>Apps are not Control4 sources yet.</b> In this release apps are launched by programming commands; apps as sources in a room come in a later release.</li>
+<li><b>No tone</b> (bass, treble, balance) through Control4's volume controls; they come as programming commands only if the TV offers them (section 9).</li>
+</ul>
+
+<h2 id="compat">2. Which TVs and controllers</h2>
+<ul>
+<li><b>TVs:</b> VIZIO SmartCast TVs with the SmartCast interface on TCP port 7345: the 2016 sets on firmware from the March 2018 update (4.0) on, the 2017 and 2018 E, M and P series, the 2019 and 2020 SmartCast 4.0 sets and the 2021 and later VIZIO OS sets. The driver is written for, and is first checked on, the author's 2017 <b>E65-E1</b> (firmware of the 11.0 line, interface version 2.3). Other models are expected to work: the driver measures what each TV offers (its port, its input names, its volume interface) rather than assuming it. <span class="tbc">Not yet verified</span> on any TV, the E65-E1 included.</li>
+<li><b>2016 sets on their first firmware</b> (before the March 2018 update) answer on port 9000 and may speak only an old form of HTTPS that the controller refuses. Update the TV's firmware. The driver tries port 9000 only when the TV announces it there, or when the TV last answered there.</li>
+<li><b>Newer sets without a Power Mode menu</b> are switched on by Wake-on-LAN (section 6). <span class="tbc">Not yet verified</span></li>
+<li><b>VIZIO soundbars and Crave speakers</b> speak a variant of the same interface and are not supported.</li>
+<li><b>Controllers:</b> Control4 OS 3.3.0 or newer (the minimum the driver declares), OS 3.x and 4.x, managed from Composer Pro 3.x or the newer date-versioned Composer Pro. The author's controller runs OS 3.4.3; OS 4.x is <span class="tbc">Not yet verified</span>.</li>
+<li><b>Network:</b> the TV and the controller on the same network segment (subnet), for the driver to find the TV and to wake it by Wake-on-LAN. Across a router a typed address works, without following and without Wake-on-LAN. The TV on Ethernet is best (section 3, "Network").</li>
+<li><b>Any number of TVs</b>: one device of this driver per TV, each with its own pairing.</li>
+</ul>
+
+<h2 id="tvsetup">3. Setting up the TV: Quick Start, sound and CEC</h2>
+
+<h3 id="quickstart">Power Mode: Quick Start, not Eco</h3>
+<p>VIZIO TVs have two power modes, set on the TV under <b>Menu</b> &#9656; <b>System</b> &#9656; <b>Power Mode</b> (on 2017 sets; newer sets may call it <b>Quick Start+</b> or put it under <b>System</b> &#9656; <b>Power</b>):</p>
+<table>
+<tr><th>Mode</th><th>What the TV does when off</th><th>What Control4 can do</th></tr>
+<tr><td><b>Eco Mode</b> (the factory setting)</td><td>Leaves the network: standby under half a watt, and nothing on the network answers.</td><td>Cannot switch the TV on, and cannot tell a TV that is off from one that is unplugged. Only the VIZIO remote, an HDMI-CEC device or IR can switch it on.</td></tr>
+<tr><td><b>Quick Start</b></td><td>Keeps its network interface up: more power in standby, a faster start, and it switches itself on when something casts to it.</td><td>Switches the TV on and off, and reads its state whether it is on or off.</td></tr>
+</table>
+<p><b>Use Quick Start.</b> Set it on the TV, or, once the TV is paired and on, run the action <b>Use Quick Start Mode</b>: it writes the TV's Power Mode setting with the TV's own "Quick Start" choice and reads it back. The driver never changes the setting by itself, because Quick Start raises the TV's standby power: that is the owner's choice. Once the TV is paired, the <b>Power Mode</b> property shows the setting (<code>Quick Start</code>, or <code>Eco: network power-on impossible</code>; the row is hidden on a TV that has no such setting). While the TV does not answer, <b>Status</b> reads <code>No answer (Eco): use Quick Start Mode</code> when the driver last read Eco, or <code>No answer: Eco mode? See Documentation</code> when it could not read the mode. <span class="tbc">Not yet verified</span>: the place of the setting on the E65-E1, which <b>Use Quick Start Mode</b> writes.</p>
+
+<h3 id="poweroninput">The input at power-on</h3>
+<p>Some TVs come up on the SmartCast home screen when switched on, whatever input they had. The driver allows for it: after a Control4 power-on it waits <b>Input Switch Delay (s)</b> (2 seconds by default) after the TV reports on, then sets the input Control4 asked for and reads it back. Newer sets also have a setting for it (<b>System</b> &#9656; <b>Power</b> &#9656; <b>Input at power on</b>: <b>Last Used TV Input</b>); where the driver finds it on the TV, the action <b>Use Last Input At Power On</b> sets it, and on a TV without it the action changes nothing and says the TV does not offer it. <span class="tbc">Not yet verified</span>: whether the E65-E1 has the setting.</p>
+
+<h3 id="sound">Sound: the TV's speakers, optical and ARC</h3>
+<p>The driver changes no sound setting of the TV. Set them on the TV (<b>Menu</b> &#9656; <b>Audio</b>):</p>
+<ul>
+<li><b>TV Speakers</b> on or off. With the speakers off and the TV as the room's audio end point, Control4's volume changes the TV's level but nothing you hear: make the device that plays the sound the room's audio end point instead (section 5).</li>
+<li><b>Optical out</b> (the TV's digital audio output) to a soundbar or receiver works without CEC. It is the recommended way to send the sound of the TV's own apps to a soundbar or receiver. Its format (<b>Digital Audio Out</b>: Auto, PCM, Dolby Digital or Bitstream, depending on the set) is the TV's setting.</li>
+<li><b>Analog out</b> (the RCA jacks): <b>Fixed</b> sends a constant level, and the receiver owns the volume; <b>Variable</b> follows the TV's volume, so the TV's level drives the amplifier.</li>
+<li><b>HDMI ARC</b> returns the TV's sound to a receiver over the HDMI cable. On VIZIO TVs ARC needs the TV's CEC setting to allow it (<b>Menu</b> &#9656; <b>System</b> &#9656; <b>CEC</b>; 2017 sets offer Enable, ARC Only and Disable). <b>ARC Only</b> is expected to keep ARC with the least CEC control of the TV. <span class="tbc">Not yet verified</span>. The driver declares an <b>HDMI ARC</b> audio output so that the path can be drawn in Composer, but it never relies on ARC and never changes the CEC setting: ARC is the TV's own setting.</li>
+</ul>
+
+<h3 id="cec">CEC</h3>
+<p>Control4 is the source of truth for the room: nothing in the driver relies on HDMI-CEC. With CEC on, a source or a receiver can switch the TV on, off or to another input behind Control4's back, and the TV can switch a receiver. The driver reports such changes as changes made outside Control4 (section 6) and never corrects them. Set <b>CEC</b> to <b>Disable</b>, or to <b>ARC Only</b> when the room uses ARC.</p>
+
+<h3 id="network">Network</h3>
+<ul>
+<li><b>Ethernet is best.</b> Wake-on-LAN does not work over Wi-Fi, and a TV set up on both may move to Wi-Fi, with a new address, when its cable is unplugged. The driver follows it there (section 4), but cannot wake it over Wi-Fi.</li>
+<li><b>A DHCP reservation</b> in the router keeps the TV at one address. The driver follows a TV that moves, but a fixed address leaves nothing to follow.</li>
+<li><b>The same network segment as the controller.</b> The driver's search and Wake-on-LAN do not cross a router; HTTPS does, with a typed address.</li>
+<li><b>One Control4 project per TV.</b> Two projects (a test controller, say) can each pair with one TV, and each then sees the other's commands as changes made outside Control4.</li>
+</ul>
+
+<h3 id="autooff">Auto power off and the sleep timer</h3>
+<p>By default the TV switches itself off after 10 minutes without a signal (on 2017 sets <b>Menu</b> &#9656; <b>Timers</b> &#9656; <b>Auto Power Off</b>). The driver reports that, like the sleep timer and the VIZIO remote, as the TV turned off outside Control4; it does not switch the TV back on. Set Auto Power Off to <b>Off</b> if a source that sleeps would otherwise switch the TV off under a room that is still on.</p>
+
+<h3 id="firmware">After a firmware update of the TV</h3>
+<p>VIZIO TVs download and install firmware updates by themselves while they are off. The driver notices a new firmware at its next read (the <b>TV</b> row changes) and measures again what the TV offers: its port, its input names and its volume interface. It re-applies nothing. If something stops working after an update, run <b>Refresh</b>, then <b>Test Connection</b>, and report what <b>Status</b> and <b>Last Action</b> say (section 11).</p>
+
+<h2 id="setup">4. Adding the TV in Composer</h2>
+<ol>
+<li><b>Install the driver file</b> <code>vizio_smartcast.c4z</code> through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>.</li>
+<li><b>Add the device to the TV's room.</b> In <b>System Design</b>, select the room; in the <b>Items</b> pane, on the <b>Search</b> tab, type <code>VIZIO</code>. Pick <b>VIZIO SmartCast TV</b>, manufacturer <b>VIZIO</b>, creator <b>corytron (community)</b>, and double-click it. One device per TV. Composer normally connects the device's room connection and makes it the room's video end point (section 5).</li>
+<li><b>The driver finds the TV.</b> With <b>TV Address</b> empty, the driver asks the local network which VIZIO TVs are there. When exactly one answers that no other device of this driver holds, it fills <b>TV Address</b>; <b>Found By</b> then reads <code>mDNS</code>, <b>TV Identity</b> the model and the last four characters of the serial number (for example <code>E65-E1 &hellip;000A</code>), and <b>TV</b> the model, firmware and interface version (for example <code>E65-E1, firmware 11.0, API 2.3</code>). Finding sends only reads: nothing that changes the TV.
+<ul>
+<li>A TV that does not answer (off in Eco mode, or on another network segment) is looked for again after 5 seconds, 1, 2, 5 and 10 minutes, then every 15 minutes. Switch it on once, or set its power mode to Quick Start.</li>
+<li>When several TVs answer, the driver picks none: run <b>Find TV</b>, then <b>Use This Address</b> with the right one.</li>
+<li>Or type the TV's IP address in <b>TV Address</b> and click <b>Set</b>; a typed address always wins.</li>
+</ul></li>
+<li><b>Pair the TV.</b> Switch the TV on, so that someone can read its screen. Click <b>Pair TV</b>: a four-digit PIN appears on the TV, <b>Pairing</b> reads <code>PIN on screen, run Enter PIN</code> and <b>Status</b> <code>PIN on the TV: run Enter PIN</code>. Run <b>Enter PIN</b> with the four digits while the PIN still shows. <b>Pairing</b> then reads <code>Paired</code>, and <b>Status</b>, for a TV that is on, <code>Paired, on</code>. Details under <a href="#pairing">Pairing</a> below.</li>
+<li><b>Check Power Mode.</b> If it reads <code>Eco: network power-on impossible</code>, run <b>Use Quick Start Mode</b>, or set Quick Start on the TV (section 3).</li>
+<li><b>Connect the sources and the sound</b> in the <b>Connections</b> view, and check the room's end points (section 5).</li>
+<li><b>Run Test Connection.</b> It only reads, and puts the result in <b>Last Action</b>. The <b>Inputs</b> row shows, for each input, the device connected to it and the TV's own name for it.</li>
+<li><b>If needed</b>, set <b>Input Switch Delay (s)</b> and <b>Power On Delay (s)</b> (section 6, "Power on").</li>
+</ol>
+
+<h3 id="address">Finding and following the TV's address</h3>
+<p><b>Which TV the device controls.</b> The device knows its TV by the TV's serial number and its device id, which the TV gives without a key, in standby too. Names, addresses and the TV's cast name are shown, never trusted: after a silence, and before its key goes anywhere, the driver checks at the address that the TV answering is its TV. When another device answers there, nothing but reads is sent, and <b>Status</b> says so.</p>
+<p><b>Finding</b> (a new device): one question to the local network (mDNS, the way VIZIO's own app finds TVs), then the identity check at every address that answered. The driver takes a TV by itself only when exactly one VIZIO TV answers that no other device of this driver holds, and every answer could be checked; otherwise it offers the TVs it found for <b>Use This Address</b>. With two VIZIO TVs in the house, add one device per TV: a new device takes by itself only the TV no other device holds. If it took the wrong one, the PIN of <b>Pair TV</b> appears on the wrong screen: type the right address, or use <b>Find TV</b> and <b>Use This Address</b>.</p>
+<p><b>Following</b>: when the address in <b>TV Address</b> stops answering as the paired TV (a new DHCP lease, a move from Ethernet to Wi-Fi), the driver searches for the TV and moves <b>TV Address</b> only to an address where the same serial number and device id answer. <b>Found By</b> then reads, for example, <code>followed from 10.0.2.161</code>, <b>Last Action</b> names the old and the new address, and the event <b>Address Changed</b> fires. A follow is not a power change: no power event fires, and a power-on in progress carries on. At most 3 follows an hour and 6 a day: a TV that moves more often is offered, not followed. Reserve an address for it in the router.</p>
+<p><b>You stay in charge.</b></p>
+<ul>
+<li><b>An address you type always wins.</b> The driver waits until the paired TV answers there before it sends its key, and does not follow away from it meanwhile. If another TV answers at the address, nothing but reads is sent there until you decide: <b>Use This Address</b> takes the TV that answers (a replaced TV, say), after which it must be paired.</li>
+<li><b>Find And Follow Address</b> (<code>On</code> by default): <code>Off</code> stops every search, every automatic take and every follow. The identity checks that guard the TV's key go on.</li>
+<li><b>Clearing TV Address</b> on a device that had an address is taken as your decision: the device then stops searching and following until you type an address, or run <b>Find TV</b> and then <b>Use This Address</b>.</li>
+<li><b>A replaced TV</b> (a new set, with another serial number) is never taken by itself, even as the only TV that answers: run <b>Find TV</b>, <b>Use This Address</b>, then <b>Pair TV</b> (the old set's pairing does not carry over).</li>
+</ul>
+<p><b>Find TV</b> (an action) asks the network which VIZIO TVs are there and checks each one. When that finds no TV, or not this device's TV (on a network that filters mDNS, as some managed switches and mesh systems do), it goes on to try every address of the controller's own subnet on the TV's port: that scan runs only on this click, at most once an hour. The TVs found (model, cast name, the serial number's last four characters, address, and the device of this driver that holds each, if any) go to <b>Last Action</b> and the log. Find TV never changes <b>TV Address</b>: <b>Use This Address</b> does, with one of the addresses found (left empty, it takes the only TV found).</p>
+<p>The search and the follow work only on the controller's own network segment. A TV on another subnet or VLAN needs a typed address, and is not followed.</p>
+
+<h3 id="pairing">Pairing</h3>
+<p>To control the TV the driver needs the key (an auth token) that the TV hands out when the PIN it shows on its screen is typed back. Everything about pairing is a click:</p>
+<ul>
+<li><b>Pair TV</b> checks the TV's identity, then asks the TV to pair: a four-digit PIN appears at the top of the TV's screen. A TV in standby may light up to show it; switch the TV on first.</li>
+<li><b>Enter PIN</b> (one parameter, <b>PIN</b>, four digits) sends the PIN and keeps the key the TV returns. The PIN is an action parameter, not a property, so it is never saved in the project or its backups, and it never reaches the log.</li>
+<li><b>Cancel Pairing</b> ends a pairing in progress: the PIN goes away.</li>
+<li><b>Forget Pairing</b> (its parameter <b>Confirm</b> set to <code>Yes, forget</code>) deletes the key from the controller. The TV keeps its own record of the pairing; remove it on the TV (2017 sets: <b>Menu</b> &#9656; <b>System</b> &#9656; <b>Mobile Devices</b>) to end it there too.</li>
+</ul>
+<p>What the TV may answer, and what to do:</p>
+<table>
+<tr><th>The TV's answer</th><th>What to do</th></tr>
+<tr><td>Wrong PIN</td><td>Run <b>Enter PIN</b> again while the PIN still shows; if the TV no longer takes it, run <b>Pair TV</b> again. <span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Too many wrong PINs</td><td>The TV refuses for a while it alone decides: wait a few minutes, then <b>Pair TV</b>.</td></tr>
+<tr><td>Another pairing is open (the VIZIO app, another home-automation system, an attempt left open)</td><td>Close the other app's pairing, or switch the TV off for a while, then <b>Pair TV</b>.</td></tr>
+<tr><td>Too many paired devices</td><td>Remove one on the TV (<b>Mobile Devices</b>, where the menu offers it), then <b>Pair TV</b>. Never reset the TV to factory settings for this: it loses every setting and every other pairing.</td></tr>
+<tr><td>The PIN went away before it was entered</td><td><b>Pair TV</b> again.</td></tr>
+</table>
+<p>One pairing at a time per device. If the driver is updated or the device deleted while a PIN waits on the screen, the driver cancels the pairing it left open, so that the PIN goes away.</p>
+<p><b>Pairing lost.</b> The key stops working when the TV is reset to factory settings or the pairing is removed on the TV. The driver then sends nothing that needs the key, <b>Pairing</b> reads <code>Pairing lost</code> and <b>Status</b> <code>Pairing lost: run Pair TV</code>, the event <b>Pairing Lost</b> fires (so programming can tell someone), and the driver tries the key once an hour, in case the refusal was a passing fault. It never pairs by itself: run <b>Pair TV</b> when someone is at the TV. A factory reset also puts the TV back in Eco mode: check <b>Power Mode</b> after pairing again.</p>
+
+<h3 id="updating">Updating and removing the driver</h3>
+<p><b>Update in place.</b> Install a newer <code>vizio_smartcast.c4z</code> the same way, through <b>Driver</b> &#9656; <b>Add or Update Driver or Agent&hellip;</b>: it updates the device in place, and the pairing, the address, the connections and the programming stay. <b>Never delete the device and add it again</b>, to update or to fix something: a new device has no pairing (and the TV then lists two pairings, one of them orphaned), and loses its connections and every programming line that names it. When a release's changelog says it changes the driver's capabilities, reboot the controller once after the install (Composer's "Restart Director?" is not enough), then choose <b>File</b> &#9656; <b>Refresh Navigators</b>. If a power-on was under way when the update came, the driver finishes it.</p>
+<p><b>Removing the device</b> sends the TV nothing that switches it: the TV stays as it is. The device's key goes with it; the TV keeps its record of the pairing until you remove it on the TV (<b>Mobile Devices</b>).</p>
+<p><b>A restored project.</b> The key is kept in the controller's encrypted storage, not in the project. After a project restore, or a move to another controller, it may not come back: <b>Pairing</b> then reads <code>Not paired</code>; run <b>Pair TV</b> once. <span class="tbc">Not yet verified</span></p>
+
+<h2 id="wiring">5. Connections and rooms</h2>
+<p>The device has these connections, named after the TV's back panel. Connect them in the <b>Connections</b> view to match the cables.</p>
+<table>
+<tr><th>Connection</th><th>Kind</th><th>Notes</th></tr>
+<tr><td><b>HDMI 1</b> to <b>HDMI 4</b></td><td>video input, each with the audio input of the same name</td><td>The TV's HDMI inputs. A TV with fewer HDMI inputs refuses the ones it lacks, and <b>Last Action</b> says so.</td></tr>
+<tr><td><b>Component</b></td><td>component or composite video input, with a stereo audio input</td><td>The TV's shared component and composite input.</td></tr>
+<tr><td><b>Optical</b></td><td>audio output</td><td>The TV's optical (S/PDIF) output, to a soundbar or receiver. Works without CEC.</td></tr>
+<tr><td><b>HDMI ARC</b></td><td>audio output</td><td>The TV's sound back to a receiver over HDMI. Needs the TV's CEC setting to allow ARC (section 3); the driver does not depend on it.</td></tr>
+<tr><td><b>Analog</b></td><td>audio output</td><td>The TV's analog (RCA) output, fixed or variable as set on the TV.</td></tr>
+<tr><td><b>Room Selection - Output</b></td><td>room connection</td><td>Makes the TV a room's video end point and lets it take the room's volume. Composer normally connects it when the device goes into a room.</td></tr>
+</table>
+<p>The video and the audio input of the same name are one input to the driver. Control4's routing chooses the input when a source is picked; the driver switches the TV to it and reads it back. The driver never picks an input by itself. The TV's own inputs that carry no outside signal (SmartCast with its apps, a cast, AirPlay, WatchFree+, USB) have no connection; while one of them is on screen, <b>Current Input</b> says so.</p>
+
+<h3>Who owns the volume</h3>
+<p>Control4 sends a room's volume to the room's audio end point. Composer's rules: a TV takes over from devices added before it, and a receiver takes over from a TV. Check the room's end points after adding the TV, and set them to the device that plays the sound.</p>
+
+<h3>Sources into the TV, the TV's speakers</h3>
+<p>Each source's HDMI output to the TV's input of the same number (video and audio). The TV is the room's video end point and its audio end point: Navigators show its volume slider and mute, read back from the TV.</p>
+
+<h3>Behind a receiver</h3>
+<p>Sources &rarr; receiver &rarr; the TV's <b>HDMI <i>n</i></b>. Connect the receiver's HDMI output to the TV input the cable uses, and nothing else to the TV's inputs. The TV is the video end point; the receiver is the audio end point and owns the volume. Every source the receiver switches reaches the TV on that one input, which the driver selects after each Control4 power-on. If the TV's own apps should play through the receiver, connect the TV's <b>Optical</b> output (or <b>HDMI ARC</b>, section 3) to the receiver's matching input.</p>
+
+<h3>Sources into the TV, sound to a soundbar or receiver</h3>
+<p>Sources to the TV's inputs; the TV's <b>Optical</b> (no CEC needed), <b>HDMI ARC</b> or <b>Analog</b> output to the soundbar's input. Make the soundbar the room's audio end point. With a fixed output, the TV's own volume does nothing to the soundbar.</p>
+
+<h3>Two rooms sharing the TV</h3>
+<p>The driver obeys each room's commands as they come, and keeps no idea of which room is using the TV.</p>
+
+<h2 id="everyday">6. Power, inputs, volume, keys and apps</h2>
+
+<h3 id="poweron">Power on</h3>
+<ol>
+<li>The driver reads the TV's power state; if the TV is in standby, it sends the power-on code once (<b>Status</b> <code>Turning the TV on</code>). If a fresh read still shows standby 10 seconds later, it sends the code once more.</li>
+<li>If the TV does not answer at all and the driver knows its MAC addresses (the TV announces them on the network), it sends Wake-on-LAN: three packets one second apart to the wired and the Wi-Fi MAC, once per power-on, never on a timer; then the power-on code, once the TV answers. <span class="tbc">Not yet verified</span>: whether Wake-on-LAN wakes the E65-E1.</li>
+<li>It reads the power state again until the TV reports on. Then <b>Power State</b> reads <code>On</code> and the event <b>Powered On</b> fires, and Control4's TV device is told the TV is on, at once or after <b>Power On Delay (s)</b> if it is set.</li>
+<li>The input Control4 asked for is set <b>Input Switch Delay (s)</b> after the TV reports on, and read back. Only then is Control4 told the input changed.</li>
+<li>If the TV is still off 20 seconds after the command, Control4 is <b>not</b> told it is on, <b>Status</b> reads <code>TV did not turn on: see Last Action</code>, <b>Last Action</b> gives the likely cause (Eco mode when the driver read it, else power, network or address), and the event <b>Power-On Failed</b> fires. A failed power-on is not tried again by itself; the next Control4 power-on starts a new one.</li>
+</ol>
+<p><b>Input Switch Delay (s)</b> (0 to 10, default 2): how long after the TV reports on before the driver sets the input, so that the SmartCast home screen does not take the screen back. <b>Power On Delay (s)</b> (0 to 30, default 0): how long after the TV reports on before Control4 is told, for a source whose HDMI handshake needs the TV settled first. Neither delays the TV itself.</p>
+
+<h3 id="poweroff">Power off</h3>
+<p>The driver reads the power state; if the TV is on, it sends the power-off code once (<b>Status</b> <code>Turning the TV off</code>), reads until the TV reports standby, tells Control4 the TV is off, and the event <b>Powered Off</b> fires. A TV in Eco mode leaves the network as it switches off: silence right after it reported standby counts as off.</p>
+
+<h3>Commands during a power change</h3>
+<p>The last command wins. An off that arrives while the TV is starting is kept and sent as soon as the TV takes it. An input that arrives while the TV is starting is kept and set once the TV is on; if several arrive, the last one is set. An input picked while the TV is off switches it on. A code already sent is never recalled. Keys sent while the TV is off, starting or not answering are not sent, and <b>Last Action</b> says why (for example <code>Not sent: the TV is off</code>).</p>
+
+<h3 id="restarts">Restarts and updates</h3>
+<p>When the driver starts (a Director restart, a controller reboot, an update), it reads the TV and reports what it finds, and sends nothing that changes the TV. Two exceptions, both deliberate: a power-on that an update interrupted is finished; and a power-on that reaches the driver in the first 30 seconds after the controller starts, while the TV is off, is ignored, because Director may replay a room's last power-on when it starts, and a power cut at night must never switch the TV on in an empty room. A power-on pressed in those 30 seconds has to be pressed again.</p>
+
+<h3 id="outside">Changes made outside Control4</h3>
+<p>The VIZIO remote, a cast, a voice assistant, a CEC device, the sleep timer or the TV's auto power off can all change the TV. The driver sees the change at its next read, updates its properties and variables, tells Control4 the truth, and fires the matching event (<b>Turned On Outside Control4</b>, <b>Turned Off Outside Control4</b>, <b>Input Changed Outside Control4</b>, <b>App Changed</b>, <b>Volume Changed</b>, <b>Mute Changed</b>). It never switches the TV back. Control4's rooms ignore changes they did not ask for, so a room may still show a source while the TV's screen is dark: program the events if the room should follow.</p>
+<p><b>How often the driver reads the TV</b>, and why: every 10 seconds while the TV is on (power, input and volume each time, the app every third time, the TV's input names every thirtieth), every 30 seconds in standby (power only), every minute while it does not answer, and every second for 15 seconds after a command. The TV has no way to tell the driver of a change, so these are the slowest rates that keep Navigators truthful; there is no setting to read faster.</p>
+
+<h3 id="inputs">Inputs</h3>
+<p>The driver switches the TV by the TV's internal name for each input (<code>hdmi1</code> to <code>hdmi4</code>, <code>comp</code>), which every SmartCast firmware accepts, and reads the input back; a TV that did not take the switch gets it once more. A name you gave an input on the TV does not matter to the switching, and shows in <b>Current Input</b> and <b>Inputs</b>. An input hidden in the TV's input list cannot be selected: the driver refuses it with the reason in <b>Last Action</b>. The programming command <b>Select Input</b> switches the TV directly, without Control4's routing: the room does not learn of it, so prefer picking sources in the room.</p>
+
+<h3 id="volume">Volume and mute</h3>
+<ul>
+<li><b>The slider</b> sends levels from 0 to 100; while it is dragged, the newest level replaces any that waits, one at a time to the TV, so the TV ends at the last level and is never flooded.</li>
+<li><b>Volume buttons</b> step the TV's volume one step a press. <b>Held</b>, they repeat one step each time the TV has answered the last one, until the button is released, or at most 50 steps or 15 seconds.</li>
+<li><b>Mute</b> on and off are sent as discrete commands where the TV allows it, and the result is read back; <b>mute toggle</b> is a toggle.</li>
+<li>Every level and mute Control4 shows comes from a read of the TV, never from the command alone. <span class="tbc">Not yet verified</span>: the volume interface the E65-E1 offers, and whether its mute codes are discrete.</li>
+</ul>
+
+<h3 id="keys">Keys and Control4 remotes</h3>
+<p>Control4 sends a remote's or a Navigator's keys to the room's selected source: with an Apple TV picked, the arrows go to the Apple TV, and only the volume and mute go to the TV. The TV gets keys when it is the device the room sends them to, and from programming: put the TV's own keys (Menu, picture mode, captions) on a Halo or keypad button with the <b>Send Key</b> command. The table says what the TV does with each command it receives.</p>
+<table>
+<tr><th>Control4 command</th><th>The TV</th><th>Checked on the E65-E1</th></tr>
+<tr><td>Up, Down, Left, Right, Enter (OK)</td><td>The arrows and OK. Held, an arrow repeats every 0.4 seconds until released, for at most 10 seconds; a held Enter presses once.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Menu (and Settings), Back (and Cancel), Info, Home</td><td>The TV's Menu, Back, Info and SmartCast home keys; held, each presses once.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Exit, closed captions</td><td>The Exit and captions keys; the sources disagree on their codes.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Play, Pause, Scan forward, Scan back</td><td>Play, pause, fast forward and rewind, inside apps.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Stop, Skip forward, Skip back</td><td>Stop, next and previous, inside apps; known from one key survey only.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Number 0 to 9, star, pound, dash</td><td>Typed as the characters, for app searches and PIN fields (the E65-E1 has no tuner).</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Channel up, down, Recall</td><td>The TV's channel up, down and previous-channel keys, which may act inside some apps (WatchFree+).</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Aspect ratio</td><td>The TV's picture size key.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Power, input, volume, mute</td><td>As described above.</td><td><span class="tbc">Not yet verified</span></td></tr>
+<tr><td>Input cycling (Pulse Input, TV Video)</td><td>Refused: <code>Not sent: TV inputs are set directly</code>; Control4's routing sets the input.</td><td>Nothing to check</td></tr>
+<tr><td>Channel numbers, presets, tuning</td><td>Refused: <code>Not sent: the TV has no tuner</code>.</td><td>Nothing to check</td></tr>
+<tr><td>Bass, treble, balance, loudness</td><td>Refused: <code>Not sent: tone is a programming command</code> (section 9).</td><td>Nothing to check</td></tr>
+<tr><td>Guide, Page up, Page down, picture-in-picture, PVR, Record, the colour buttons</td><td>Refused: the TV has no such key; nothing is sent, and <b>Last Action</b> says so.</td><td>Nothing to check</td></tr>
+</table>
+<p>The code that puts 2017 sets into the store demo mode is never sent, whatever a programming line asks.</p>
+
+<h3 id="apps">Apps</h3>
+<ul>
+<li><b>Launch App</b> starts an app of the driver's built-in list (its first choice, <b>SmartCast Home</b>, presses the Home key instead): Netflix, YouTube, Prime Video, Disney+, Hulu, HBO Max, Apple TV+, Paramount+, Peacock, YouTube TV, Plex, Pluto TV, Tubi, Fandango at Home (Vudu), WatchFree+, Haystack News, Crackle, iHeartRadio, Pandora, Sling TV, Starz, XUMO and more. The TV switches to its SmartCast input by itself. <span class="tbc">Not yet verified</span>: which of them the 2017 E65-E1 runs; Netflix, YouTube and Prime Video are checked first.</li>
+<li><b>Launch Custom App</b> starts an app the list lacks, by its two numbers (<b>NAME_SPACE</b> and <b>APP_ID</b>). While the app runs, <b>Current App</b> reads <code>Unknown app (namespace/id)</code> with the two numbers to use. Leave <b>MESSAGE</b> empty: the driver accepts a message only when it is one its list holds, because a message can make the TV open any web page.</li>
+<li><b>Current App</b> and the variable <b>APP</b> show the app on screen; switching the TV to an HDMI input closes the app. The <b>Home</b> key goes back to the SmartCast home screen.</li>
+</ul>
+
+<h3 id="settings">Picture mode, blank screen and sleep timer</h3>
+<ul>
+<li><b>Set Picture Mode</b> writes one of the TV's own picture modes (on the E65-E1: Standard, Calibrated, Calibrated Dark, Vivid, Game, Computer). Its list is the TV's own, read once the TV is on and paired; until then it shows only <code>(not read yet: turn the TV on, then run Refresh)</code>, which is refused. A mode this TV does not list is never written.</li>
+<li><b>Blank Screen On</b> turns the picture off and leaves the sound on; <b>Blank Screen Off</b> presses Back, which lights it again. Nothing the TV reports shows the blank: <b>Power State</b> stays <code>On</code>. <span class="tbc">Not yet verified</span></li>
+<li><b>Sleep Timer</b> sets the TV's own sleep timer from the TV's own choices (on 2017 sets: Off, 30, 60, 90, 120 or 180 minutes), read like the picture modes. <span class="tbc">Not yet verified</span></li>
+<li>A setting the TV does not have (a newer firmware moved it, or an older one never had it) is not written: the command changes nothing and <b>Last Action</b> says the TV does not offer it.</li>
+</ul>
+
+<h2 id="properties">7. Properties</h2>
+<p>All rows are read-only except <b>TV Address</b>, <b>Find And Follow Address</b>, <b>Input Switch Delay (s)</b>, <b>Power On Delay (s)</b> and <b>Debug Mode</b>. Composer cuts long values at about 40 characters; the log has the details.</p>
 <table>
 <tr><th>Row</th><th>What it shows</th></tr>
-<tr><td><b>Driver Version</b></td><td>The driver's build number, for example <code>12</code>; a newer build has a higher one. A development build adds <code>-dev</code>, for example <code>12-dev</code>.</td></tr>
-<tr><td><b>Debug Mode</b></td><td><code>Off</code> (the default) or <code>On</code>. On, the driver writes its debug lines to Composer's Lua output; off, only warnings and errors.</td></tr>
+<tr><td><b>Driver Version</b></td><td>The driver's build number, for example <code>42</code>; a newer build has a higher one. A development build adds <code>-dev</code>.</td></tr>
+<tr><td><b>Status</b></td><td>One line: what the driver is doing, or what is wrong and what to do, for example <code>Paired, on</code>, <code>Not paired: run Pair TV</code> or <code>No answer: Eco mode? See Documentation</code> (section 11).</td></tr>
+<tr><td><b>Last Action</b></td><td>The last command, action or automatic change and how it ended: a refused command and why, an address followed, the result of <b>Find TV</b> or <b>Test Connection</b>.</td></tr>
+<tr><td><b>Power State</b></td><td><code>On</code>, <code>Standby</code> or <code>Unknown</code> (the TV does not answer, or has not been read yet).</td></tr>
+<tr><td><b>Power Mode</b></td><td>The TV's own power mode setting: <code>Quick Start</code>, <code>Eco: network power-on impossible</code> or <code>Unknown</code> (not paired, or not read yet); hidden on a TV that has no such setting. Section 3.</td></tr>
+<tr><td><b>Current Input</b></td><td>The input on screen, with the device connected to it or the TV's own name for it, for example <code>HDMI 2 (Apple TV)</code>; <code>SmartCast</code> while the TV's apps or a cast are on screen.</td></tr>
+<tr><td><b>Current App</b></td><td>The app on screen, by its name, or <code>Unknown app (namespace/id)</code> for an app the driver's list lacks; empty when no app runs.</td></tr>
+<tr><td><b>Volume</b></td><td>The TV's level and mute, for example <code>35, muted</code>.</td></tr>
+<tr><td><b>TV</b></td><td>The model, firmware and interface version the TV reports, for example <code>E65-E1, firmware 11.0, API 2.3</code>.</td></tr>
+<tr><td><b>Pairing</b></td><td><code>Paired</code>, <code>Not paired</code>, <code>PIN on screen, run Enter PIN</code> or <code>Pairing lost</code>. Never any part of the key.</td></tr>
+<tr><td><b>TV Address</b> (editable)</td><td>The TV's IP address. Empty on a new device: the driver finds the TV and fills it in. An address you type always wins (section 4).</td></tr>
+<tr><td><b>Found By</b></td><td>How the address was found: <code>mDNS</code>, <code>typed</code>, <code>search of 10.0.2.x</code> (the subnet scan of <b>Find TV</b>) or <code>followed from 10.0.2.161</code>.</td></tr>
+<tr><td><b>Find And Follow Address</b> (editable)</td><td><code>On</code> (default) or <code>Off</code>: Off stops every search and follow (section 4).</td></tr>
+<tr><td><b>TV Identity</b></td><td>The model and the serial number's last four characters, for example <code>E65-E1 &hellip;000A</code>.</td></tr>
+<tr><td><b>MAC Addresses</b></td><td>The TV's wired and Wi-Fi MAC addresses, as the TV announces them; Wake-on-LAN uses them.</td></tr>
+<tr><td><b>Inputs</b></td><td>For each input, the device connected to it and the TV's own name, for example <code>HDMI 1: Apple TV (TV: BLU-RAY); HDMI 2: &hellip;</code>.</td></tr>
+<tr><td><b>Input Switch Delay (s)</b> (editable)</td><td>0 to 10, default 2 (section 6, "Power on").</td></tr>
+<tr><td><b>Power On Delay (s)</b> (editable)</td><td>0 to 30, default 0 (section 6, "Power on").</td></tr>
+<tr><td><b>Debug Mode</b> (editable)</td><td><code>Off</code> (default) or <code>On</code>. On, the driver writes its debug lines to the device's Lua output; it turns itself Off after 4 hours. The debug lines never hold the key, the PIN or a whole serial number.</td></tr>
 </table>
 <p>A development build also shows a <b>Dev Server</b> row, for the developer's test setup; release builds do not have it.</p>
 
-<h2>Where to follow the work</h2>
-<p>The project, its plans and its issues are on GitHub: <a href="https://github.com/corytron/c4-vizio-smartcast">github.com/corytron/c4-vizio-smartcast</a>. The changes of every release are listed at the end of this page.</p>
+<h2 id="actions">8. Actions</h2>
+<p>The actions, on the device's <b>Actions</b> tab, are for setting up and fixing; daily use goes through Control4's rooms and programming.</p>
+<table>
+<tr><th>Action</th><th>What it does</th><th>Changes the TV?</th></tr>
+<tr><td><b>Find TV</b></td><td>Lists the VIZIO TVs on the network, checked one by one (section 4, "Finding and following the TV's address").</td><td>No: reads only.</td></tr>
+<tr><td><b>Pair TV</b></td><td>Starts a pairing: the TV shows a PIN.</td><td>The PIN on screen (it may light a TV in standby).</td></tr>
+<tr><td><b>Enter PIN</b> (<b>PIN</b>: four digits)</td><td>Finishes the pairing with the PIN the TV shows.</td><td>No.</td></tr>
+<tr><td><b>Cancel Pairing</b></td><td>Ends a pairing in progress.</td><td>The PIN goes away.</td></tr>
+<tr><td><b>Forget Pairing</b> (<b>Confirm</b>: <code>Yes, forget</code>)</td><td>Deletes the TV's key from the controller; the TV keeps its record of the pairing. With <b>Confirm</b> left at <code>No</code>, nothing happens.</td><td>No.</td></tr>
+<tr><td><b>Use This Address</b> (<b>Address</b>)</td><td>Checks the TV at the address given (one <b>Find TV</b> listed, or any other; left empty, the only TV found) and sets <b>TV Address</b> to it. Also takes a replaced TV, which must then be paired.</td><td>No.</td></tr>
+<tr><td><b>Use Quick Start Mode</b></td><td>Sets the TV's Power Mode to Quick Start and reads it back (section 3).</td><td>Yes: one setting.</td></tr>
+<tr><td><b>Use Last Input At Power On</b></td><td>Sets the TV's power-on input to the last input used, on a TV that has the setting; on others it says the TV does not offer it. <span class="tbc">Not yet verified</span></td><td>Yes: one setting.</td></tr>
+<tr><td><b>Restart TV</b></td><td>The TV's own restart, for a TV whose network control stopped responding (section 11), on a TV that has it; on others it says the TV does not offer it. <span class="tbc">Not yet verified</span></td><td>Yes: the TV restarts.</td></tr>
+<tr><td><b>Refresh</b></td><td>Reads everything from the TV again now: its identity, state, input names and settings.</td><td>No.</td></tr>
+<tr><td><b>Test Connection</b></td><td>Checks the TV's identity, its power state and, when paired, one read that needs the key; the result goes to <b>Last Action</b>.</td><td>No.</td></tr>
+<tr><td><b>Diagnostics</b></td><td>Writes a report to the device's Lua output for a problem report: the versions, the TV's model, firmware and interface version, the serial number's last four characters, the power mode, the pairing state, how the address was found. No key, no MAC address, no IP address, no whole serial number, no cast, room or device names.</td><td>No.</td></tr>
+</table>
+
+<h2 id="programming">9. Programming</h2>
+<p>The device's events, variables, conditionals and commands are in Composer's <b>Programming</b> view, under the device. Their names and numbers never change in later releases.</p>
+
+<h3>Events</h3>
+<table>
+<tr><th>Event</th><th>Fires when</th></tr>
+<tr><td><b>Powered On</b></td><td>The TV was seen turning on.</td></tr>
+<tr><td><b>Powered Off</b></td><td>The TV was seen turning off.</td></tr>
+<tr><td><b>Turned On Outside Control4</b></td><td>The TV turned on without a Control4 command: the VIZIO remote, a cast, a CEC device.</td></tr>
+<tr><td><b>Turned Off Outside Control4</b></td><td>The TV turned off without a Control4 command: the remote, the sleep timer, auto power off, a CEC device.</td></tr>
+<tr><td><b>Input Changed</b></td><td>The TV's input changed.</td></tr>
+<tr><td><b>Input Changed Outside Control4</b></td><td>The input changed without a Control4 command.</td></tr>
+<tr><td><b>App Changed</b></td><td>Another app is on screen.</td></tr>
+<tr><td><b>Volume Changed</b></td><td>The TV's volume level changed.</td></tr>
+<tr><td><b>Mute Changed</b></td><td>The TV was muted or unmuted.</td></tr>
+<tr><td><b>Went Offline</b></td><td>The TV stopped answering.</td></tr>
+<tr><td><b>Came Online</b></td><td>The TV answers again.</td></tr>
+<tr><td><b>Pairing Lost</b></td><td>The TV no longer accepts the driver's key (section 4, "Pairing").</td></tr>
+<tr><td><b>Power-On Failed</b></td><td>A Control4 power-on ended with the TV still off (section 6).</td></tr>
+<tr><td><b>Address Changed</b></td><td>The address the device uses for the TV changed: the driver followed the TV, or a new address was set.</td></tr>
+</table>
+
+<h3>Variables</h3>
+<table>
+<tr><th>Variable</th><th>Type</th><th>Holds</th></tr>
+<tr><td><b>POWER</b></td><td>Boolean</td><td>True while the TV is on.</td></tr>
+<tr><td><b>INPUT</b></td><td>String</td><td>The TV's internal name of the input on screen: <code>hdmi1</code> to <code>hdmi4</code>, <code>comp</code>, or the TV's own name for its SmartCast input and the like.</td></tr>
+<tr><td><b>INPUT_NAME</b></td><td>String</td><td>The input's name as <b>Current Input</b> shows it.</td></tr>
+<tr><td><b>APP</b></td><td>String</td><td>The app on screen, as <b>Current App</b> shows it.</td></tr>
+<tr><td><b>VOLUME</b></td><td>Number</td><td>The TV's level, 0 to 100.</td></tr>
+<tr><td><b>MUTE</b></td><td>Boolean</td><td>True while the TV is muted.</td></tr>
+<tr><td><b>ONLINE</b></td><td>Boolean</td><td>True while the TV answers.</td></tr>
+<tr><td><b>POWER_MODE</b></td><td>String</td><td>The TV's power mode, as <b>Power Mode</b> shows it.</td></tr>
+</table>
+<p>After a restart the variables start from their last values, so no event fires for a state that did not change.</p>
+
+<h3>Conditionals</h3>
+<ul>
+<li><b>TV is on</b>: true or false.</li>
+<li><b>Current input</b>: is (or is not) one of HDMI 1, HDMI 2, HDMI 3, HDMI 4, Component and SmartCast.</li>
+<li><b>Current app</b>: is (or is not) the app named, as <b>Current App</b> shows it.</li>
+<li><b>TV is muted</b>: true or false.</li>
+<li><b>TV answers on the network</b>: true or false.</li>
+</ul>
+
+<h3>Commands</h3>
+<table>
+<tr><th>Command</th><th>Parameters</th><th>Does</th></tr>
+<tr><td><b>Launch App</b></td><td><b>App</b>: SmartCast Home, or an app from the driver's list</td><td>Starts the app (section 6, "Apps"); SmartCast Home presses the Home key.</td></tr>
+<tr><td><b>Launch Custom App</b></td><td><b>NAME_SPACE</b> (0 to 255), <b>APP_ID</b>, <b>MESSAGE</b> (leave it empty)</td><td>Starts an app the list lacks, by its numbers.</td></tr>
+<tr><td><b>Send Key</b></td><td><b>Key</b></td><td>Presses one key of the TV's remote: Up, Down, Left, Right, OK, Back, Menu, Info, Home, SmartCast, Exit, Closed Captions, Play, Pause, Fast Forward, Rewind, Stop, Next, Previous, Channel Up, Channel Down, Previous Channel, Picture Mode, Wide, Picture Size, Next Input, Volume Up, Volume Down, Mute On, Mute Off, Mute Toggle, the digits 0 to 9, Power On and Power Off (these two go through the power sequence of section 6). Several still wait for a check on the E65-E1 (section 6, "Keys and Control4 remotes"); the demo-mode code and the power toggle are not in the list.</td></tr>
+<tr><td><b>Type Text</b></td><td><b>Text</b></td><td>Types it into the field on screen (an app's search box): letters, digits, spaces and punctuation of plain ASCII, up to 128 characters.</td></tr>
+<tr><td><b>Set Volume</b></td><td><b>Level</b>: 0 to 100</td><td>Sets the TV's level, read back.</td></tr>
+<tr><td><b>Set Picture Mode</b></td><td><b>Mode</b>: the TV's own list</td><td>One of the TV's own modes (section 6, "Picture mode, blank screen and sleep timer").</td></tr>
+<tr><td><b>Blank Screen On</b>, <b>Blank Screen Off</b></td><td>none</td><td>Picture off with the sound on, and back (section 6).</td></tr>
+<tr><td><b>Sleep Timer</b></td><td><b>Time</b>: the TV's own list</td><td>Sets the TV's sleep timer.</td></tr>
+<tr><td><b>Select Input</b></td><td><b>Input</b>: HDMI 1 to HDMI 4, Component</td><td>Switches the TV, switching it on first if needed, directly, without Control4's routing: the room does not learn of it.</td></tr>
+<tr><td><b>Restart TV</b></td><td>none</td><td>As the action, on a TV that has it. <span class="tbc">Not yet verified</span></td></tr>
+<tr><td><b>Bass</b>, <b>Treble</b>, <b>Balance</b></td><td><b>Level</b>: bass and treble -12 to 12, balance -50 to 50, within the TV's own range</td><td>The TV's tone settings, on a TV that has them. <span class="tbc">Not yet verified</span></td></tr>
+</table>
+<p>A command that needs a setting the TV does not have changes nothing, and <b>Last Action</b> says the TV does not offer it.</p>
+
+<h3>Control4's own TV programming</h3>
+<p>Composer also shows, under the device, the programming that Control4 gives every TV-type device (power, input, volume). It works as for any TV, through the commands described in section 6. <span class="tbc">Not yet verified</span>: what the TV type adds there, and whether any of it repeats the driver's own events.</p>
+
+<h2 id="privacy">10. Privacy and security</h2>
+<ul>
+<li><b>Local only.</b> The driver talks to the TV on the local network and to nothing else: no internet, no cloud service, no VIZIO account.</li>
+<li><b>The TV's key</b> (its auth token) is kept in the controller's encrypted storage for drivers, and nowhere else: never in a property, never in the log (Debug Mode included), never in <b>Last Action</b>, an event or the Diagnostics report. It is sent only to an address where the TV has just answered with the paired TV's serial number and device id. Whoever holds the key can control the TV.</li>
+<li><b>The PIN</b> is an action parameter: it goes to the TV once and is never kept.</li>
+<li><b>The TV's identity</b>: logs and the Diagnostics report show only the serial number's last four characters; the MAC addresses appear only on the device's Properties page.</li>
+<li><b>An HTTPS certificate that cannot be checked.</b> The TV's certificate is signed by a private VIZIO authority that the TV never sends, and names VIZIO's platform rather than the TV, so no controller can check it. The driver turns certificate checking off for the TV's address only, and identifies the TV by its serial number and device id instead. A device on the home network that took over the TV's address and imitated its answers could read the key; the driver limits this by taking addresses only on the private network, by following only after the TV's old address stops answering as the TV, and by the limits on follows. Set <b>Find And Follow Address</b> to <code>Off</code> and type the address to rule out following altogether.</li>
+<li><b>Older TVs</b>: published advisories describe weaknesses of 2017 and 2018 SmartCast firmware (PIN guessing, interfaces that answer without a key). Keep the TV's firmware updated, and the TV on a network you trust.</li>
+</ul>
+
+<h2 id="troubleshooting">11. Troubleshooting</h2>
+
+<h3>Status</h3>
+<p><b>Status</b> names the state, or the problem and the fix, in a few words; when a detail fits, it follows in brackets. The details are in <b>Last Action</b> and the log.</p>
+<table>
+<tr><th>Status</th><th>Meaning</th><th>What to do</th></tr>
+<tr><td><code>Paired, on</code>, <code>Paired, in standby</code></td><td>All is well.</td><td>Nothing.</td></tr>
+<tr><td><code>Searching for the TV</code>, <code>Connecting to the TV</code>, <code>Starting</code></td><td>The driver is looking for the TV, or reading it for the first time since it started.</td><td>Wait a few seconds.</td></tr>
+<tr><td><code>Turning the TV on</code>, <code>Turning the TV off</code></td><td>A Control4 power command is under way (section 6).</td><td>Nothing.</td></tr>
+<tr><td><code>Not paired: run Pair TV</code></td><td>The TV is found, but the driver has no key, or forgot it.</td><td>Switch the TV on, run <b>Pair TV</b>, then <b>Enter PIN</b> (section 4).</td></tr>
+<tr><td><code>PIN on the TV: run Enter PIN</code>, <code>Pairing: waiting for the TV</code></td><td>A pairing is under way.</td><td>Run <b>Enter PIN</b> with the PIN the TV shows, or <b>Cancel Pairing</b>.</td></tr>
+<tr><td><code>Pairing lost: run Pair TV</code></td><td>The TV refuses the key: it was reset, or the pairing was removed on the TV (section 4, "Pairing").</td><td><b>Pair TV</b> when someone is at the TV.</td></tr>
+<tr><td><code>No TV found: run Find TV</code></td><td>The device has no address it can use: a new device has not found its TV (the TV is off in Eco mode, on another subnet, or several TVs answered), the address was cleared, or another device answers at the address (nothing but reads is sent there).</td><td>Switch the TV on once; run <b>Find TV</b>, then <b>Use This Address</b>; or type the address. For a replaced TV, <b>Use This Address</b>, then <b>Pair TV</b>.</td></tr>
+<tr><td><code>No answer (Eco): use Quick Start Mode</code></td><td>The TV does not answer, and the driver last read its power mode as Eco: it is most likely off in Eco mode, and Control4 cannot switch it on.</td><td>Switch the TV on with its remote, then run <b>Use Quick Start Mode</b>, or set Quick Start on the TV (section 3).</td></tr>
+<tr><td><code>No answer: Eco mode? See Documentation</code></td><td>The TV does not answer: off in Eco mode, unplugged, off the network, at a new address the driver has not found yet, or its network control stopped responding.</td><td>Check the TV's power and network cable and its power mode (section 3); see "Common problems" below.</td></tr>
+<tr><td><code>TV did not turn on: see Last Action</code></td><td>A Control4 power-on ended with the TV still off (section 6, "Power on").</td><td>Read <b>Last Action</b>; check the power mode (section 3).</td></tr>
+</table>
+
+<h3>Common problems</h3>
+<ul>
+<li><b>Control4 cannot switch the TV on.</b> Check <b>Power Mode</b>: it must read <code>Quick Start</code> (section 3). On Wi-Fi, Wake-on-LAN cannot help: use Ethernet. Read <b>Last Action</b> after the failed power-on; the event <b>Power-On Failed</b> can tell someone.</li>
+<li><b>The TV comes on with the SmartCast home screen instead of the source.</b> Raise <b>Input Switch Delay (s)</b> a little (3 or 4 seconds), or use <b>Use Last Input At Power On</b> where it is offered.</li>
+<li><b>The picture is late after power-on</b>, or a source misses its first HDMI handshake: set <b>Power On Delay (s)</b>.</li>
+<li><b>Volume does nothing.</b> Check the room's audio end point (section 5) and the TV's <b>TV Speakers</b> setting (section 3). With a receiver or a soundbar playing the sound, the volume belongs to it.</li>
+<li><b>The TV turns on or off, or changes input, by itself.</b> Look for CEC (section 3), the TV's auto power off and its sleep timer. The driver reports these as changes made outside Control4 and does not cause them.</li>
+<li><b>The room shows a source while the TV is off.</b> Someone switched the TV off with its remote, or the TV switched itself off. Control4 does not follow such changes; the event <b>Turned Off Outside Control4</b> is there for programming that should.</li>
+<li><b>An input does not switch.</b> <b>Last Action</b> says why: an input the TV lacks, an input hidden in the TV's input list, or a TV that did not take the switch.</li>
+<li><b>An app does not start.</b> Not every app runs on every set, older sets least. Start the app from the TV's own home screen, read <b>Current App</b>, and use <b>Launch Custom App</b> with the numbers it shows.</li>
+<li><b>The TV stops obeying, though it still answers</b> (commands are accepted but nothing happens, and <b>Last Action</b> reports commands that did not land). This is a fault known on VIZIO TVs. Switch the TV off at the wall for a minute, or run <b>Restart TV</b> where the TV offers it.</li>
+<li><b>An old TV never answers</b> although it is on and at the right address: a 2016 set on its first firmware speaks an old form of HTTPS the controller refuses. Update the TV's firmware (section 2).</li>
+</ul>
+
+<h3>Reporting a problem</h3>
+<p>Run <b>Diagnostics</b>, set <b>Debug Mode</b> to <code>On</code>, repeat what went wrong, and copy the device's Lua output (its <b>Lua</b> tab); then set <b>Debug Mode</b> back to <code>Off</code>. Open an issue on the project's GitHub page, <a href="https://github.com/corytron/c4-vizio-smartcast">github.com/corytron/c4-vizio-smartcast</a>, with the device's <b>Driver Version</b>, the controller's OS version, the TV's model and firmware (the <b>TV</b> row), how the TV is connected (Ethernet or Wi-Fi, receiver, soundbar), and the texts of <b>Status</b>, <b>Last Action</b>, <b>Pairing</b> and <b>Power Mode</b>. Replace your addresses, MAC addresses, the TV's serial number and the names in your project with placeholders first. Never paste the PIN; the driver never shows the key.</p>
+
+<h2 id="limits">12. Limits</h2>
+<ul>
+<li><b>Eco mode</b>: a TV in Eco mode cannot be switched on over the network, and its silence when off looks like a power cut or a moved TV. This release has no IR fallback.</li>
+<li><b>No push from the TV</b>: the driver learns of changes by reading the TV (section 6), so a change made outside Control4 shows within about 10 seconds while the TV is on and within 30 seconds in standby, not at once.</li>
+<li><b>Blank screen is not shown</b>: the TV reports nothing while the picture is blanked.</li>
+<li><b>Keys are sent, not confirmed</b>: nothing reads what the TV's screen did with a key.</li>
+<li><b>Apps</b>: the TV cannot list the apps it has, so the driver's list is built in, and not every app runs on every set. Apps are not Control4 sources in this release.</li>
+<li><b>Wake-on-LAN</b> works only on the controller's own network segment and, as far as is known, only over Ethernet.</li>
+<li><b>Finding and following</b> work only on the controller's own network segment, with at most 3 follows an hour and 6 a day.</li>
+<li><b>Two TVs</b>: a new device takes by itself only the TV no other device holds; a TV that is off in Eco mode cannot answer, so with two TVs either switch both on or type each address.</li>
+<li><b>One request at a time</b>: VIZIO TVs are known to stop responding under bursts of requests, so the driver sends one request at a time and folds rapid commands (slider moves, taps) together.</li>
+<li><b>The first 30 seconds after a controller start</b>: a power-on in those seconds, while the TV is off, is not carried out (section 6, "Restarts and updates").</li>
+<li><b>A capability added in a later release</b> needs one controller reboot after its install; the changelog says when.</li>
+</ul>
+
+<h3 id="notyet">Not yet verified on hardware</h3>
+<p>This release was written from the TV's documented and observed behaviour (the author's E65-E1 answered the reads that need no key), and tested against an imitation of the TV and of Control4. These parts still wait for checks on the real TV and controller, and may change in the first releases:</p>
+<ul>
+<li>Pairing on the E65-E1: the PIN's lifetime, a second try after a wrong PIN, and whether <b>Pair TV</b> lights a TV in standby.</li>
+<li>The controller speaking the TV's HTTPS with certificate checking off, and the TV answering the controller's mDNS search, in standby too.</li>
+<li>Power on from standby by the power-on code, its timing, and Wake-on-LAN on the E65-E1.</li>
+<li>The E65-E1's settings: where its Power Mode, power-on input, sleep timer, blank screen, restart and tone settings are, which decides <b>Use Quick Start Mode</b>, <b>Use Last Input At Power On</b>, <b>Restart TV</b>, <b>Sleep Timer</b>, <b>Blank Screen</b>, <b>Bass</b>, <b>Treble</b> and <b>Balance</b>.</li>
+<li>The keys whose codes the sources disagree on (Exit, captions, SmartCast, stop, next, previous, wide, input), and whether the mute codes are discrete.</li>
+<li>The volume interface of the E65-E1, and how often a Navigator's slider sends levels.</li>
+<li>Which apps of the list the 2017 E65-E1 runs.</li>
+<li>What Control4 sends a TV-type device when a source is picked, for Room Off and for held buttons; what Composer's Programming view adds for the TV type; that the HDMI audio inputs carry a source's sound to the TV's speakers; that ARC works with CEC set to ARC Only.</li>
+<li>Whether the key survives a project restore; OS 4.x controllers.</li>
+</ul>
+<p>Each outcome is recorded in the project's issues and in the changelog.</p>
 
 <!-- CHANGELOG -->
 
-<p class="caption">VIZIO SmartCast TV driver for Control4. Copyright 2026 Cory Fair; licensed under the Apache License, Version 2.0 (the LICENSE and NOTICE files that come with the driver). VIZIO and SmartCast are trademarks of VIZIO, Inc.; Control4 and Composer are trademarks of Snap One, LLC. This project is not affiliated with, endorsed by or supported by VIZIO or Snap One.</p>
+<p class="caption">VIZIO SmartCast TV driver for Control4. Copyright 2026 Cory Fair; licensed under the Apache License, Version 2.0 (the LICENSE and NOTICE files that come with the driver). VIZIO and SmartCast are trademarks of VIZIO, Inc., used only to say which TVs the driver works with. Control4, Composer and DriverWorks are trademarks of Snap One, LLC. HDMI is a trademark of HDMI Licensing Administrator, Inc. The names of apps are their owners' trademarks, used only to name the apps. This project is not affiliated with, endorsed by or supported by VIZIO, Inc. or Snap One.</p>
 
 </body>
 </html>
