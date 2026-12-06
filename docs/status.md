@@ -1,32 +1,46 @@
 <!-- Ported from corytron/c4-appletv-companion@8d4845c docs/status.md -->
 
-# Status of the VIZIO E65-E1 driver (2026-12-05)
+# Status of the VIZIO E65-E1 driver (2026-12-06)
 
 The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
 page disagree about the present, this page and the code win.
 
-**Version 1 is built and waits for its first hardware session (#2, pull
-request #6).** It was researched, specified and built on 2026-12-05
-([`v1-design.md`](v1-design.md)), and is tested against an imitation of the
-TV (`tools/fakevizio.py`) and of Control4 (`tests/helpers/fake_c4.lua`)
-only: no build of it has talked to a real TV or been installed in
-Composer. Nothing of it runs on the house, and there is no release and no
-beta. Pairing waits for the owner, because the PIN shows on the TV's
-screen.
+**Version 1 is built, checked on the owner's E65-E1 and released for
+testers as the prerelease v1.0-beta.1 "Groot".** It was researched,
+specified and built on 2026-12-05 ([`v1-design.md`](v1-design.md), #2,
+pull request #6) and checked on the real TV and an OS 3.4.3 controller in
+three rounds on 2026-12-05 and 06 (the results are comments on #2 and
+Discussion #8). On 2026-12-06 the owner decided the driver is for the
+E65-E1 only and is named for it (#9, pull request #10): the package became
+`vizio_e65_e1.c4z` and the repository `corytron/c4-vizio-e65-e1`.
 
 ## What runs on the house
 
-- **Nothing of this project.** `deploy/house.yaml` says `release: none`,
-  and no deployment is recorded, so the drift workflow opens no issue.
-- **Controller:** OS 3.4.3 (the Hue project's diagnostics of 2026-10-26),
-  managed with Composer Pro 3.4.2 on the Windows machine.
-- **The TV:** the driver's first target, a 2017 VIZIO E65-E1, on the
-  controller's network. The research read it live on 2026-12-05
-  (unauthenticated reads, a TLS handshake, one mDNS query and the first
-  pairing calls, [`research/01-smartcast-api.md`](research/01-smartcast-api.md)
-  appendix A); the driver itself has not talked to it. Its addresses,
+- **A development build of the driver** (build 15-dev, recorded with
+  `deploy.py record`, so the drift issue says the house is off its desired
+  state until a release is installed): device "VIZIO E65-E1" in the Office
+  room, paired with the TV, the dev loop on (`tools/devserver.py`). Director
+  bound the room's video, audio and volume end points to it by itself.
+- **Controller:** OS 3.4.3, managed with Composer Pro 3.4.2 on the Windows
+  machine.
+- **The TV:** a 2017 VIZIO E65-E1 on Wi-Fi, in Quick Start. Its addresses,
   serial number and identifiers stay in `local/`, which git ignores.
+
+## Verified on hardware (2026-12-05 and 06)
+
+Pairing on the first PIN; HTTPS with checking off and the identity by
+serial; mDNS discovery (it tells the E65-E1 from the newer VIZIO in another
+room); power on in about 3 s and off in about 2.5 s in Quick Start;
+Wake-on-LAN from Eco in 6 s, over Wi-Fi; Power Mode read and written; volume,
+mute (all three mute keys toggle there, so mute is set directly), inputs and
+app launch, each read back; the arrows, OK, Back, Menu, Info, Home and Exit
+((4,3) on this set) keys; picture mode (per input); blank screen; sleep
+timer; and Restart TV (Reset & Admin > Reboot TV, `service_reset`, fired
+only while the TV names it so). Not offered by the E65-E1: power-on input,
+bass, treble. Still open: the captions key (no captioned source), the Eco
+power-off verdict after its fix, the Composer checklist and the proxy
+checks.
 
 ## What the repository holds
 
@@ -86,50 +100,33 @@ screen.
 
 Every open item is a GitHub issue on
 [corytron/c4-vizio-e65-e1](https://github.com/corytron/c4-vizio-e65-e1/issues),
-on project board 6 "Vizio E65-E1 driver".
+on project board 6 "VIZIO E65-E1 driver".
 
-- **#2, v1**, carried by pull request #6 (open).
-- **The hardware session**, when the owner is at the TV, one step at a
-  time: the ordered checks of
-  [`research/01-smartcast-api.md`](research/01-smartcast-api.md#13-what-to-verify-on-hardware-once-paired)
-  section 13 (pairing with the PIN on screen, the power state against a lit
-  or dark panel, whether starting a pairing wakes the panel, power-on from
-  standby by key and by Wake-on-LAN, the key codes the sources disagree
-  on, the settings menu for power mode, power-on input, sleep timer, blank
-  screen, tone and restart, mDNS in standby, the volume slider's rate),
-  then the steps of [`composer-checklist.md`](composer-checklist.md)
-  through the Windows session, with the proxy checks X1 to X5 of
+- **The rest of the hardware checks:** the captions key with a captioned
+  source; one Eco power-off to confirm its fix; the steps of
+  [`composer-checklist.md`](composer-checklist.md) through the Windows
+  session, with the proxy checks X1 to X5 of
   [`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md)
   and the Control4 checks K1 to K12 of
-  [`edge-cases-control4.md`](edge-cases-control4.md). Results go into #2
-  as comments and fold back into `v1-design.md`. What they settle: the
-  actions and commands offered only if the TV has them (Use Last Input At
-  Power On, Restart TV, bass, treble and balance: D9, D10, D19), whether
-  `<transports>` is declared (D17), and which "Not yet verified" marks of
-  the Documentation tab go.
+  [`edge-cases-control4.md`](edge-cases-control4.md).
 - **#7, the 21 decisions** D1 to D21 made while the owner was away
   ([`v1-design.md`](v1-design.md) section 1): confirm or reverse each.
-- **Before a first beta:** two gaps in the frame of `driver.xml`, which
-  freezes at the first install ([`v1-design.md`](v1-design.md) section 9):
-  the room connection 7000 is declared a consumer named "Room Selection",
-  where Snap One's auto-binding example for TV drivers has a provider
-  named "Room Selection - Output" (T43), and `composer_categories` is
-  missing (T52). The icons' look is the owner's to approve
-  ([`icons-design.md`](icons-design.md) section 7). The departures D4 to D6
-  of [`c4-av-guidelines.md`](c4-av-guidelines.md) rest on decisions #7
-  asks the owner to confirm, and the checklist's Status column still reads
-  Open on every row, to move with its evidence.
-- **#4, code scanning:** five Scorecard alerts on `main`, to fix or
-  dismiss with their reasons. CodeQL's default setup is not configured yet
-  (the code scanning API read `not-configured` on 2026-12-05).
-- **Pull request #5:** Dependabot's update of two check tools.
+- **The icons' look** is the owner's to approve
+  ([`icons-design.md`](icons-design.md) section 7), and the
+  checklist [`c4-av-guidelines.md`](c4-av-guidelines.md) still reads Open
+  on rows the hardware rounds settled, to move with their evidence.
+- **#4, code scanning:** one Scorecard alert (SAST) on `main`; the
+  CodeQL findings of 2026-12-06 were fixed (#11, pull request #12) or
+  dismissed with their reasons.
 
 ## Decided
 
 - The driver talks to the TV's local HTTPS API only: no cloud, no VIZIO
   account, and IR never as the primary control.
-- One package, `vizio_e65_e1.c4z`; Composer name "VIZIO E65-E1",
-  manufacturer "VIZIO", creator "corytron (community)".
+- The driver is for the VIZIO E65-E1 only and named for it (owner,
+  2026-12-06, #9). One package, `vizio_e65_e1.c4z`; Composer name
+  "VIZIO E65-E1", model "E65-E1", manufacturer "VIZIO", creator
+  "corytron (community)".
 - v1's decisions ([`v1-design.md`](v1-design.md) section 1) stand until
   the owner reverses one in #7: the `tv` proxy as the only proxy, the
   address in the `TV Address` property, found and followed by the TV's
