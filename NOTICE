@@ -1,0 +1,15 @@
+c4-vizio-smartcast: VIZIO SmartCast TV driver for Control4
+Copyright 2026 Cory Fair
+
+Licensed under the Apache License, Version 2.0; see the LICENSE file.
+
+How the driver speaks to the TV's local network API is learned from the
+author's own TV and from public notes and open-source projects, each cited
+where it is used. No code or text of VIZIO's, of Snap One's or of another
+project is copied into this one: the Lua written from that reading is this
+project's own.
+
+VIZIO and SmartCast are trademarks of VIZIO, Inc. These names are used only
+to say which TVs the driver works with. Control4, Composer and DriverWorks
+are trademarks of Snap One, LLC. This project is not affiliated with,
+endorsed by or supported by VIZIO, Inc. or Snap One.
