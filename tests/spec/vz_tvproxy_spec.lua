@@ -1194,6 +1194,18 @@ describe("vz.tvproxy with the real vz.client", function()
 			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[4].params)
 		end)
 
+		it("tells the input again, none first, when the proxy still holds 0 (#24 build 40)", function()
+			local vars = { [1002] = "12", [1008] = "0", [1003] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("input", "hdmi2", nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({ "INPUT_CHANGED", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ INPUT = 0 }, s.sent[1].params)
+			assert.same({ INPUT = 1001 }, s.sent[2].params)
+		end)
+
 		it("sends nothing more when the proxy agrees, and checks only once per start", function()
 			local vars = { [1002] = "12", [1008] = "0" }
 			local s = setup({ proxy_var = with_vars(vars) })

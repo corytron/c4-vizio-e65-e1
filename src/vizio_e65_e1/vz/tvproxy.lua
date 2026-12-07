@@ -147,6 +147,7 @@ tvproxy.DEFAULT_OUTPUT = 4000      -- the first audio output (D13; TVEV _0-HEADE
 -- sends a step off and then the real value, once per start.
 tvproxy.VAR_VOLUME = 1002
 tvproxy.VAR_MUTE = 1008
+tvproxy.VAR_INPUT = 1003
 tvproxy.SYNC_CHECK_MS = 5000
 tvproxy.POWER_EXPECT_MS = 60000    -- D7's 20 s deadline + D15's Power On Delay (30 s max) + margin
 tvproxy.INPUT_EXPECT_MS = 60000    -- a held input waits for the power-on and Input Switch Delay (10 s max)
@@ -571,7 +572,10 @@ local function emit_input(self, cname, answer)
 		self._log.debug("vizio tvproxy: input %s has no binding; no INPUT_CHANGED", tostring(cname))
 		return false
 	end
-	return notify(self, "INPUT_CHANGED", { INPUT = binding })
+	self._told.input_binding = binding
+	local sent = notify(self, "INPUT_CHANGED", { INPUT = binding })
+	schedule_sync(self)
+	return sent
 end
 
 local function input_note(self, cname, old, outside, answer)
@@ -646,12 +650,13 @@ function Proxy:proxy_values()
 		return ok and v or nil
 	end
 	local level = tonumber(read(tvproxy.VAR_VOLUME))
+	local input = tonumber(read(tvproxy.VAR_INPUT))
 	local mute = read(tvproxy.VAR_MUTE)
 	local muted = nil
 	if mute ~= nil then
 		muted = tostring(mute) == "1" or string.lower(tostring(mute)) == "true"
 	end
-	return level, muted
+	return level, muted, input
 end
 
 -- Once per driver start: SYNC_CHECK_MS after the first level or mute note,
@@ -668,7 +673,7 @@ schedule_sync = function(self)
 		if self._stopped then
 			return
 		end
-		local level, muted = self:proxy_values()
+		local level, muted, input = self:proxy_values()
 		local told = self._told
 		local out = self._output or tvproxy.DEFAULT_OUTPUT
 		if told.volume ~= nil and level ~= nil and level ~= told.volume then
@@ -691,12 +696,21 @@ schedule_sync = function(self)
 			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
 			again = true
 		end
+		if told.input_binding ~= nil and input ~= nil and input ~= told.input_binding then
+			-- "No input" first (0, what an update leaves), then the input: a
+			-- change the proxy takes, and never a wrong input for a room.
+			loud(self)("vizio tvproxy: the proxy holds input %s, told %s: telling it again, none first",
+				tostring(input), tostring(told.input_binding))
+			notify(self, "INPUT_CHANGED", { INPUT = 0 })
+			notify(self, "INPUT_CHANGED", { INPUT = told.input_binding })
+			again = true
+		end
 		if again then
 			self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
 				self._sync_timer = nil
-				local l2, m2 = self:proxy_values()
-				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s", tostring(l2),
-					tostring(m2))
+				local l2, m2, i2 = self:proxy_values()
+				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s, input %s",
+					tostring(l2), tostring(m2), tostring(i2))
 			end)
 		end
 	end)
