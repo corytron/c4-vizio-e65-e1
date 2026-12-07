@@ -176,7 +176,8 @@ local PRESS = {
 	-- SmartCast Home; Input presses the TV's input key, which opens its input
 	-- picker on screen rather than cycling blindly (T14, R01 section 4).
 	-- Owner, 2026-12-06 (#24).
-	GUIDE = "HOME", PULSE_INPUT = "INPUT_NEXT",
+	-- Navigator's Input button sends TV_VIDEO (owner's phone, 2026-12-06).
+	GUIDE = "HOME", PULSE_INPUT = "INPUT_NEXT", TV_VIDEO = "INPUT_NEXT",
 	PLAY = "PLAY", PAUSE = "PAUSE", STOP = "STOP", SCAN_FWD = "FF", SCAN_REV = "REW",
 	SKIP_FWD = "NEXT", SKIP_REV = "PREV",
 	-- No tuner (T17), but the channel keys act inside apps (R01 section 4).
@@ -222,7 +223,7 @@ tvproxy.LOG_ONLY = {
 
 -- Refused with a trace, by reason (T9, T14, T17).
 tvproxy.REFUSED = {
-	TV_VIDEO = "input_cycle", INPUT_TOGGLE = "input_cycle",
+	INPUT_TOGGLE = "input_cycle",
 	PAGE_UP = "no_key", PAGE_DOWN = "no_key", START_PAGE_UP = "no_key",
 	START_PAGE_DOWN = "no_key", PIP = "no_key", PVR = "no_key", RECORD = "no_key",
 	PROGRAM_A = "no_key", PROGRAM_B = "no_key", PROGRAM_C = "no_key", PROGRAM_D = "no_key",

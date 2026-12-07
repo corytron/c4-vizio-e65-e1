@@ -371,6 +371,9 @@ describe("vz.tvproxy", function()
 			local s = setup()
 			assert.equal("key", s.px:received("PULSE_INPUT", {}))
 			assert.same({ "INPUT_NEXT" }, pressed(s))
+			local v = setup()
+			assert.equal("key", v.px:received("TV_VIDEO", { ROOM_ID = 762 })) -- Navigator's Input button
+			assert.same({ "INPUT_NEXT" }, pressed(v))
 			local g = setup()
 			assert.equal("key", g.px:received("GUIDE", {}))
 			assert.same({ "HOME" }, pressed(g))
@@ -385,7 +388,7 @@ describe("vz.tvproxy", function()
 		end)
 
 		it("logs the cycling commands as refused: inputs are chosen directly", function()
-			for _, name in ipairs({ "TV_VIDEO", "INPUT_TOGGLE" }) do
+			for _, name in ipairs({ "INPUT_TOGGLE" }) do
 				local s = setup()
 				assert.equal("refused", s.px:received(name, {}))
 				assert.equal("Not sent: TV inputs are set directly", last(s.actions))

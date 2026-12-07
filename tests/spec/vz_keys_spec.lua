@@ -22,7 +22,7 @@ describe("vz.keys", function()
 		{ "STOP", 2, 9, true }, { "NEXT", 2, 10, true }, { "PREV", 2, 11, true },
 		{ "CH_UP", 8, 1 }, { "CH_DOWN", 8, 0 }, { "CH_PREV", 8, 2 },
 		{ "PIC_MODE", 6, 0 }, { "WIDE", 6, 1, true }, { "PIC_SIZE", 6, 2 },
-		{ "INPUT_NEXT", 7, 1, true },
+		{ "INPUT_NEXT", 7, 1 },
 	}
 
 	it("loads without touching C4", function()

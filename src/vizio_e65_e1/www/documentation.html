@@ -257,7 +257,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 </ul>
 
 <h3 id="keys">Keys and Control4 remotes</h3>
-<p><b>Navigator's buttons for the TV.</b> The driver gives Navigators a button bar made for this TV: <b>Home</b> (SmartCast Home), <b>Settings</b> (the TV's settings menu), <b>Back</b>, <b>Info</b>, and <b>HDMI 1</b> to <b>HDMI 4</b>, each of which switches the TV straight to that input. Navigator decides where the bar sits on screen; the arrows and OK are Navigator's own d-pad.</p>
+<p><b>Navigator's TV remote.</b> Navigators show Control4's standard TV remote. On this TV <b>Guide</b> opens SmartCast Home, <b>Menu</b> the TV's settings, <b>Cancel</b> goes back, and <b>Input</b> opens the TV's own input picker (pick with the arrows and OK). Page up and down, the colour buttons and the number pad have no counterpart on the E65-E1 and do nothing; the driver says so in <b>Last Action</b>. (A driver can declare its own Navigator buttons, but on the Control4 app for phones that empties the remote's top row, so this driver declares none.)</p>
 <p>Control4 sends a remote's or a Navigator's keys to the room's selected source: with an Apple TV picked, the arrows go to the Apple TV, and only the volume and mute go to the TV. The TV gets keys when it is the device the room sends them to, and from programming: put the TV's own keys (Menu, picture mode, captions) on a Halo or keypad button with the <b>Send Key</b> command. The table says what the TV does with each command it receives.</p>
 <table>
 <tr><th>Control4 command</th><th>The TV</th><th>Checked on the E65-E1</th></tr>
@@ -270,8 +270,8 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <tr><td>Channel up, down, Recall</td><td>The TV's channel up, down and previous-channel keys, which may act inside some apps (WatchFree+).</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Aspect ratio</td><td>The TV's picture size key.</td><td><span class="tbc">Not yet verified</span></td></tr>
 <tr><td>Power, input, volume, mute</td><td>As described above.</td><td><span class="tbc">Not yet verified</span></td></tr>
-<tr><td>Input (Pulse Input)</td><td>The TV's input key, which opens the TV's own input picker on screen (pick with the arrows and OK).</td><td><span class="tbc">Not yet verified</span></td></tr>
-<tr><td>TV Video, Input Toggle</td><td>Refused: <code>Not sent: TV inputs are set directly</code>; Control4's routing sets the input.</td><td>Nothing to check</td></tr>
+<tr><td>Input (Pulse Input, TV Video)</td><td>The TV's input key, which opens the TV's own input picker on screen (pick with the arrows and OK).</td><td>Verified on the E65-E1</td></tr>
+<tr><td>Input Toggle</td><td>Refused: <code>Not sent: TV inputs are set directly</code>; Control4's routing sets the input.</td><td>Nothing to check</td></tr>
 <tr><td>Channel numbers, presets, tuning</td><td>Refused: <code>Not sent: the TV has no tuner</code>.</td><td>Nothing to check</td></tr>
 <tr><td>Bass, treble, balance, loudness</td><td>Refused: <code>Not sent: tone is a programming command</code> (section 9).</td><td>Nothing to check</td></tr>
 <tr><td>Page up, Page down, picture-in-picture, PVR, Record, the colour buttons</td><td>Refused: the TV has no such key; nothing is sent, and <b>Last Action</b> says so.</td><td>Nothing to check</td></tr>

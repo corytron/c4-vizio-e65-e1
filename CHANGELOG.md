@@ -14,6 +14,18 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+### Changed
+- **Navigator's TV remote**: Guide opens SmartCast Home and Input opens
+  the TV's own input picker; Menu, Cancel (back) and Info work as before.
+  The custom button bar of 1.0 is gone: on the Control4 phone app it left
+  the remote's top row empty (#24).
+
+### Fixed
+- **The room's volume slider** reads the TV's level when the room selects
+  the TV, instead of 0 (#29).
+- **Control4's input and volume for the TV** are right again a few seconds
+  after the driver is updated, instead of reading no input and 0 (#23).
+
 ## 1.0 "Groot", build 37 (2026-12-06)
 
 ### Added
