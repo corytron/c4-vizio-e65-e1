@@ -8,8 +8,7 @@ handled in good faith, on a best-effort basis.
 
 ## Supported versions
 
-**None yet: there is no release** (2026-12-05). Once there is, only the
-**latest release** on the
+Only the **latest release** (1.1 "Baby Groot" since 2026-12-06) on the
 [Releases page](https://github.com/corytron/c4-vizio-e65-e1/releases)
 is supported: the `vizio_e65_e1.c4z` attached to it, identified by the
 build number it shows as **Driver Version** in Composer. Older builds get no

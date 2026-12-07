@@ -12,12 +12,11 @@
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
 [Code of conduct](CODE_OF_CONDUCT.md) · [License](LICENSE) and [notice](NOTICE)
 
-> **Work in progress towards a first beta.** There is no release yet, not
-> even a beta for testers. Version 1 was researched and built on
-> 2026-12-05 ([#2](https://github.com/corytron/c4-vizio-e65-e1/issues/2),
-> pull request [#6](https://github.com/corytron/c4-vizio-e65-e1/pull/6))
-> and checked on the author's E65-E1 and controller on 2026-12-06; a first
-> beta comes next. [`docs/status.md`](docs/status.md) says where it stands.
+> **Released.** The current release is
+> [1.1 "Baby Groot"](https://github.com/corytron/c4-vizio-e65-e1/releases/latest),
+> checked on the author's E65-E1 and OS 3.4.3 controller, where it runs.
+> The [changelog](CHANGELOG.md) lists every release, and
+> [`docs/status.md`](docs/status.md) says where the project stands.
 
 A Control4 DriverWorks driver for the **VIZIO E65-E1**, the 2017 65-inch
 SmartCast TV: the best driver ever made for it, free and open source,
@@ -40,11 +39,9 @@ What version 1 does, as its contract
 ([`docs/v1-design.md`](docs/v1-design.md)) settles it; the driver's
 Documentation tab in Composer
 ([`src/vizio_e65_e1/www/documentation.html`](src/vizio_e65_e1/www/documentation.html))
-is the full manual for owners and dealers. **Not yet verified on
-hardware:** the driver is tested against an imitation of the TV and of
-Control4, and the checks on the author's TV and controller are still to
-come
-([what waits for them](src/vizio_e65_e1/www/documentation.html#notyet)).
+is the full manual for owners and dealers. Everything below was checked
+on the author's E65-E1 except what the manual lists as
+[still to verify](src/vizio_e65_e1/www/documentation.html#notyet).
 
 **In Control4** the device is a TV (Control4's `tv` proxy), in rooms,
 Navigators and programming like Control4's own TV drivers:
@@ -109,13 +106,13 @@ offers, but nothing is promised for them. Control4 OS 3.3.0 or newer.
 
 ## Status and compatibility
 
-Version 1 is built, tested against an imitation of the TV and of
-Control4, and checked on the author's E65-E1 and OS 3.4.3 controller; a
-first beta comes next.
+Released: 1.0 "Groot" and 1.1 "Baby Groot" (2026-12-06), tested against an
+imitation of the TV and of Control4 and checked on the author's E65-E1 and
+OS 3.4.3 controller.
 [`docs/status.md`](docs/status.md) is the one-page current state: what the
 house runs, what this repository has built, and what is open. Every open
 item is an [issue](https://github.com/corytron/c4-vizio-e65-e1/issues);
-what each release changed will be in the [changelog](CHANGELOG.md).
+what each release changed is in the [changelog](CHANGELOG.md).
 
 ### What you need
 
@@ -140,13 +137,13 @@ system first and keep a Composer backup.
 
 ## Download
 
-There is nothing to download yet. Once there is, the releases will be on the
-[Releases page](https://github.com/corytron/c4-vizio-e65-e1/releases),
-and the newest one, marked **Latest**, will be the one to install.
+Releases are on the
+[Releases page](https://github.com/corytron/c4-vizio-e65-e1/releases);
+the newest one, marked **Latest**, is the one to install.
 
 ### What a release contains
 
-Releases will be numbered `X.Y`, tagged `vX.Y` and named; each release's
+Releases are numbered `X.Y`, tagged `vX.Y` and named; each release's
 notes open with what its name means. Every release is built and attached by
 the repository's Release workflow
 ([`release.yml`](.github/workflows/release.yml)) from `main`, never by hand,
@@ -190,15 +187,16 @@ not install it, and report it ([SECURITY.md](SECURITY.md)).
 
 ### Prereleases
 
-Prereleases for testers (`X.Y-beta.N`) will be on the same Releases page,
-marked **Pre-release**, and may come before 1.0. They are never **Latest**
-and their tags never move. Their notes will say how to install one, how to
-go back, and how to report with the
+Prereleases for testers (`X.Y-beta.N`) are on the same Releases page,
+marked **Pre-release**. They are never **Latest** and their tags never
+move. Their notes say how to install one, how to go back, and how to report
+with the
 [Beta feedback form](https://github.com/corytron/c4-vizio-e65-e1/issues/new?template=beta-feedback.yml).
 
 ## Install in Composer Pro
 
-Not yet: there is no release to install ([Download](#download)). The
+Download `vizio_e65_e1.c4z` from the latest release ([Download](#download))
+and add it through **Driver > Add or Update Driver or Agent...**. The
 driver's **Documentation** tab in Composer
 ([`src/vizio_e65_e1/www/documentation.html`](src/vizio_e65_e1/www/documentation.html))
 is the owner's manual: setting up the TV (Quick Start, sound, CEC), adding
