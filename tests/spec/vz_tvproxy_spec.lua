@@ -371,6 +371,9 @@ describe("vz.tvproxy", function()
 			local s = setup()
 			assert.equal("key", s.px:received("PULSE_INPUT", {}))
 			assert.same({ "INPUT_NEXT" }, pressed(s))
+			local v = setup()
+			assert.equal("key", v.px:received("TV_VIDEO", { ROOM_ID = 762 })) -- Navigator's Input button
+			assert.same({ "INPUT_NEXT" }, pressed(v))
 			local g = setup()
 			assert.equal("key", g.px:received("GUIDE", {}))
 			assert.same({ "HOME" }, pressed(g))
@@ -385,7 +388,7 @@ describe("vz.tvproxy", function()
 		end)
 
 		it("logs the cycling commands as refused: inputs are chosen directly", function()
-			for _, name in ipairs({ "TV_VIDEO", "INPUT_TOGGLE" }) do
+			for _, name in ipairs({ "INPUT_TOGGLE" }) do
 				local s = setup()
 				assert.equal("refused", s.px:received(name, {}))
 				assert.equal("Not sent: TV inputs are set directly", last(s.actions))
@@ -1194,6 +1197,18 @@ describe("vz.tvproxy with the real vz.client", function()
 			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[4].params)
 		end)
 
+		it("tells the input again, none first, when the proxy still holds 0 (#24 build 40)", function()
+			local vars = { [1002] = "12", [1008] = "0", [1003] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("input", "hdmi2", nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({ "INPUT_CHANGED", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ INPUT = 0 }, s.sent[1].params)
+			assert.same({ INPUT = 1001 }, s.sent[2].params)
+		end)
+
 		it("sends nothing more when the proxy agrees, and checks only once per start", function()
 			local vars = { [1002] = "12", [1008] = "0" }
 			local s = setup({ proxy_var = with_vars(vars) })
@@ -1220,6 +1235,39 @@ describe("vz.tvproxy with the real vz.client", function()
 			t.sent = {}
 			t.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
 			assert.same({}, t.sent)
+		end)
+	end)
+	describe("the room's volume when it selects the TV (#29)", function()
+		it("tells the level again on ON, a step off first, and the mute only when muted", function()
+			local s = setup()
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("mute", false, nil)
+			s.sent = {}
+			s.px:received("ON", {})
+			local levels = {}
+			for _, n in ipairs(s.sent) do
+				if n.name == "VOLUME_LEVEL_CHANGED" then levels[#levels + 1] = n.params.LEVEL end
+				assert.are_not.equal("MUTE_CHANGED", n.name)
+			end
+			assert.same({ 11, 12 }, levels)
+			local m = setup()
+			m.px:notify_from_poll("mute", true, nil)
+			m.sent = {}
+			m.px:received("ON", {})
+			local mutes = {}
+			for _, n in ipairs(m.sent) do
+				if n.name == "MUTE_CHANGED" then mutes[#mutes + 1] = n.params.MUTE end
+			end
+			assert.same({ "False", "True" }, mutes)
+		end)
+
+		it("tells nothing on ON before it knows a level", function()
+			local s = setup()
+			s.sent = {}
+			s.px:received("ON", {})
+			for _, n in ipairs(s.sent) do
+				assert.are_not.equal("VOLUME_LEVEL_CHANGED", n.name)
+			end
 		end)
 	end)
 end)

@@ -178,14 +178,9 @@ describe("VIZIO E65-E1 driver", function()
 			end
 			assert.same({ 5001, 1000, 1001, 1002, 1003, 1004, 3004, 4000, 4001, 4002, 7000 }, ids)
 			assert.truthy(bare:find("<audio_consumer_count>1</audio_consumer_count>", 1, true))
-			-- Navigator's button bar (#24): at most 8 buttons, each defined.
-			local bar = bare:match("<default_buttons>(.-)</default_buttons>")
-			local bar_ids = {}
-			for id in bar:gmatch("[%w_]+") do bar_ids[#bar_ids + 1] = id end
-			assert.same({ "HOME", "SETTINGS", "BACK", "INFO", "HDMI1", "HDMI2", "HDMI3", "HDMI4" }, bar_ids)
-			for _, id in ipairs(bar_ids) do
-				assert.truthy(bare:find("<id>" .. id .. "</id>", 1, true), id)
-			end
+			-- No <transports> (#24): on the owner's phone any declaration empties
+			-- the Controls screen's top row (Menu, Guide, Cancel...), hardware.
+			assert.is_nil(bare:find("<transports>", 1, true))
 			assert.truthy(bare:find("<capabilities>", 1, true))
 			assert.truthy(bare:find("<has_discrete_input_select>True</has_discrete_input_select>", 1, true))
 			assert.truthy(bare:find("navigator_display_option", 1, true), "the icon set")

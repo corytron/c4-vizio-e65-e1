@@ -8,7 +8,8 @@
 -- and the hardware session decides (R§13 step 17). Verified on the E65-E1
 -- (firmware 11.0, owner watching, 2026-12-06): POWER_ON, POWER_OFF, VOL_*,
 -- the mute keys (all three toggle there), UP, DOWN, RIGHT, OK, BACK, MENU,
--- INFO, HOME and EXIT as (4,3). Still unverified: CC (no captioned source).
+-- INFO, HOME, EXIT as (4,3) and INPUT_NEXT (its input picker). Still unverified:
+-- CC (no captioned source).
 --
 -- Two codes are never sent (keys.FORBIDDEN), and vz.proto.key_command refuses
 -- them whatever the caller passes:
@@ -99,7 +100,7 @@ def("CH_PREV", 8, 2)
 def("PIC_MODE", 6, 0)
 def("WIDE", 6, 1, TEST)
 def("PIC_SIZE", 6, 2)
-def("INPUT_NEXT", 7, 1, TEST)
+def("INPUT_NEXT", 7, 1) -- opens the E65-E1's input picker (hardware, 2026-12-06)
 
 -- Digits as ASCII in codeset 0 (48..57), as every source that types numbers
 -- does; (0,0)..(0,9) are control characters that tuner-less sets refuse (R§4).

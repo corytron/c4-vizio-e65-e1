@@ -26,7 +26,7 @@ The owner was away while this was written ("don't ask me to do anything"). Each 
 | D14 | **Holds** (Q12): volume holds repeat one step per answered request, capped at 50 steps or 15 s; navigation `START_*` repeats every 400 ms, capped at 10 s; a `STOP_*` or the cap ends it. | ET; EC4 |
 | D15 | **Dealer delays** (Q13): `Input Switch Delay (s)` (0–10, default 2) ships. `Power On Delay (s)` (0–30, default 0) ships, delaying only the `ON` notification after the TV reports on, as AWOL's owner asked. | R02 §9.4; AWOL 2026-12-03 |
 | D16 | **Volume slider** (Q15): Control4's default throttle; `throttled_vol_ms_rate` left out until a measurement says otherwise. Coalescing in `vz.queue` absorbs slider spam. | R02 §5 |
-| D17 | **`<transports>`** (Q20): not declared in the first build; added on the owner's Navigator findings (2026-12-06, #24): `<supported>` DPAD and the playback transports, and a `<button_bar>` of Home, Settings, Back, Info and HDMI 1 to 4. Guide opens SmartCast Home and Input presses the TV's input key (its picker). Adding it cost a controller reboot. | R02 §5.3 |
+| D17 | **`<transports>`** (Q20): not declared. Tried on 2026-12-06 (#24): on the owner's phone the Control4 app draws no driver button bar and drops its own top row whenever `<transports>` is declared (with or without a button bar, after Refresh Navigators too), so it stays out. Instead the standard remote's buttons are mapped: Guide opens SmartCast Home, Input (TV_VIDEO, PULSE_INPUT) the input picker. | R02 §5.3 |
 | D18 | **No IR binding in v1** (Q21). Never IR as the primary method (owner's rule for AWOL). | R02 §6 |
 | D19 | **Tone** (Q22): bass, treble and balance, only as programming commands, if the walk finds them. **Number keys** (Q23) are sent as ASCII digits. | R02 §3 |
 | D20 | **Minimum OS 3.3.0** (R02 §12): everything needed is 2.10.5 or older, except `sort_order` (3.3.0). | R02 §12 |
@@ -149,7 +149,7 @@ Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.m
 | T33 | **Meets**: channel, tuner, tone and loudness capabilities False; `requires_channel_after_input` False (no tuner). | `driver.xml` | — |
 | T34 | **Meets**: `video_consumer_count` 5, `audio_consumer_count` 1, `audio_provider_count` 3, `video_provider_count` 0, as declared. | `driver.xml` | — |
 | T35 | `has_toad_input_select` declared False, as in Snap One's examples; `has_feedback` not declared. | `driver.xml` | — |
-| T36 | **Meets**: `<transports>` with the d-pad, the playback transports and an 8-button bar (Home, Settings, Back, Info, HDMI 1 to 4), v1 D17, #24. | `driver.xml` | X2 |
+| T36 | **Departs, on hardware evidence**: `<transports>` is not declared: on the Control4 phone app any declaration empties the remote's top row (#24, v1 D17). | `driver.xml` | X2 |
 | T37 | **Meets**: the Navigator set, 70 to 1024 px, declared in the first build. | `driver.xml`, `www/icons/`, [`icons-design.md`](icons-design.md) | — |
 | T38 | **Meets**: 5001, type 2, class `TV`, not a consumer. | `driver.xml` | — |
 | T39 | **Meets**: 1000–1004, 3004, 4000–4002, 5001 and 7000, each in its range. | `driver.xml` | — |

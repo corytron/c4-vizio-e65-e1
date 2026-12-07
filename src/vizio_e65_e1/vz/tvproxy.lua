@@ -147,6 +147,7 @@ tvproxy.DEFAULT_OUTPUT = 4000      -- the first audio output (D13; TVEV _0-HEADE
 -- sends a step off and then the real value, once per start.
 tvproxy.VAR_VOLUME = 1002
 tvproxy.VAR_MUTE = 1008
+tvproxy.VAR_INPUT = 1003
 tvproxy.SYNC_CHECK_MS = 5000
 tvproxy.POWER_EXPECT_MS = 60000    -- D7's 20 s deadline + D15's Power On Delay (30 s max) + margin
 tvproxy.INPUT_EXPECT_MS = 60000    -- a held input waits for the power-on and Input Switch Delay (10 s max)
@@ -175,7 +176,8 @@ local PRESS = {
 	-- SmartCast Home; Input presses the TV's input key, which opens its input
 	-- picker on screen rather than cycling blindly (T14, R01 section 4).
 	-- Owner, 2026-12-06 (#24).
-	GUIDE = "HOME", PULSE_INPUT = "INPUT_NEXT",
+	-- Navigator's Input button sends TV_VIDEO (owner's phone, 2026-12-06).
+	GUIDE = "HOME", PULSE_INPUT = "INPUT_NEXT", TV_VIDEO = "INPUT_NEXT",
 	PLAY = "PLAY", PAUSE = "PAUSE", STOP = "STOP", SCAN_FWD = "FF", SCAN_REV = "REW",
 	SKIP_FWD = "NEXT", SKIP_REV = "PREV",
 	-- No tuner (T17), but the channel keys act inside apps (R01 section 4).
@@ -221,7 +223,7 @@ tvproxy.LOG_ONLY = {
 
 -- Refused with a trace, by reason (T9, T14, T17).
 tvproxy.REFUSED = {
-	TV_VIDEO = "input_cycle", INPUT_TOGGLE = "input_cycle",
+	INPUT_TOGGLE = "input_cycle",
 	PAGE_UP = "no_key", PAGE_DOWN = "no_key", START_PAGE_UP = "no_key",
 	START_PAGE_DOWN = "no_key", PIP = "no_key", PVR = "no_key", RECORD = "no_key",
 	PROGRAM_A = "no_key", PROGRAM_B = "no_key", PROGRAM_C = "no_key", PROGRAM_D = "no_key",
@@ -571,7 +573,10 @@ local function emit_input(self, cname, answer)
 		self._log.debug("vizio tvproxy: input %s has no binding; no INPUT_CHANGED", tostring(cname))
 		return false
 	end
-	return notify(self, "INPUT_CHANGED", { INPUT = binding })
+	self._told.input_binding = binding
+	local sent = notify(self, "INPUT_CHANGED", { INPUT = binding })
+	schedule_sync(self)
+	return sent
 end
 
 local function input_note(self, cname, old, outside, answer)
@@ -646,12 +651,13 @@ function Proxy:proxy_values()
 		return ok and v or nil
 	end
 	local level = tonumber(read(tvproxy.VAR_VOLUME))
+	local input = tonumber(read(tvproxy.VAR_INPUT))
 	local mute = read(tvproxy.VAR_MUTE)
 	local muted = nil
 	if mute ~= nil then
 		muted = tostring(mute) == "1" or string.lower(tostring(mute)) == "true"
 	end
-	return level, muted
+	return level, muted, input
 end
 
 -- Once per driver start: SYNC_CHECK_MS after the first level or mute note,
@@ -668,7 +674,7 @@ schedule_sync = function(self)
 		if self._stopped then
 			return
 		end
-		local level, muted = self:proxy_values()
+		local level, muted, input = self:proxy_values()
 		local told = self._told
 		local out = self._output or tvproxy.DEFAULT_OUTPUT
 		if told.volume ~= nil and level ~= nil and level ~= told.volume then
@@ -691,12 +697,21 @@ schedule_sync = function(self)
 			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
 			again = true
 		end
+		if told.input_binding ~= nil and input ~= nil and input ~= told.input_binding then
+			-- "No input" first (0, what an update leaves), then the input: a
+			-- change the proxy takes, and never a wrong input for a room.
+			loud(self)("vizio tvproxy: the proxy holds input %s, told %s: telling it again, none first",
+				tostring(input), tostring(told.input_binding))
+			notify(self, "INPUT_CHANGED", { INPUT = 0 })
+			notify(self, "INPUT_CHANGED", { INPUT = told.input_binding })
+			again = true
+		end
 		if again then
 			self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
 				self._sync_timer = nil
-				local l2, m2 = self:proxy_values()
-				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s", tostring(l2),
-					tostring(m2))
+				local l2, m2, i2 = self:proxy_values()
+				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s, input %s",
+					tostring(l2), tostring(m2), tostring(i2))
 			end)
 		end
 	end)
@@ -1316,8 +1331,30 @@ local function passthrough(self, params, depth)
 	return self:received(inner, rest, depth + 1)
 end
 
+-- The room asked for the TV (ON, SET_INPUT): tell it the level and mute
+-- again, so a room that had no volume device learns them. The proxy drops a
+-- level equal to the one it last took (hardware, 2026-12-06), so the level
+-- goes a step off first; the mute is told again only when muted, the
+-- opposite first. Owner's Navigator slider read 0 without it (#29).
+local function reannounce(self)
+	local told = self._told
+	local out = self._output or tvproxy.DEFAULT_OUTPUT
+	if told.volume ~= nil then
+		local off = told.volume > 0 and told.volume - 1 or 1
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
+	end
+	if told.mute == true then
+		notify(self, "MUTE_CHANGED", { MUTE = "False", OUTPUT = out })
+		notify(self, "MUTE_CHANGED", { MUTE = "True", OUTPUT = out })
+	end
+end
+
 local function power_command(self, name)
 	local on = name == "ON"
+	if on then
+		reannounce(self)
+	end
 	expect(self, "power", on, tvproxy.POWER_EXPECT_MS)
 	if not on then
 		call(self, "holds:stop_all", self._holds, "stop_all", "off")

@@ -109,6 +109,22 @@ local late_init_done = false
 -- callback that outlives its objects finds nothing instead of a stopped one.
 local S = {}
 
+-- Development command (signed, dev builds only): which button-bar buttons
+-- Navigator shows, for finding what it draws (#24, proxy protocol 31.5
+-- _5-Proxyinterface.md: UPDATE_TRANSPORTS_BUTTONS { replace }).
+if devloop and type(devloop.set_signed_commands) == "function" then
+	devloop.set_signed_commands({
+		Transports_Buttons = function(params)
+			C4:SendToProxy(5001, "UPDATE_TRANSPORTS_BUTTONS", { replace = tostring(params.LIST or "") })
+		end,
+		Proxy_Values = function()
+			local level, muted, input = S.tvproxy:proxy_values()
+			print(string.format("proxy values: volume %s, mute %s, input %s", tostring(level), tostring(muted),
+				tostring(input)))
+		end,
+	})
+end
+
 -- The objects in the order OnDriverDestroyed stops them (pairing first, so
 -- its one cancel goes before the client stops), with each one's stop method.
 local TEARDOWN = {
