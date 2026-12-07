@@ -6,7 +6,7 @@ Status: contract, 2026-12-05, issue #2, branch `feature/v1-2`. This is the one t
 
 ## 1. Decisions
 
-The owner was away while this was written ("don't ask me to do anything"). Each decision below was **made by the coordinator, without asking**. Each follows the owner's earlier decisions on his AWOL, Apple TV and Hue drivers, and the research's recommendation. All 21 are posted together in issue #7, labelled `question`, where the owner may confirm or reverse each. "Q" numbers are ET's and EC4's.
+The owner was away while this was written ("don't ask me to do anything"). Each decision below was **made by the coordinator, without asking**. Each follows the owner's earlier decisions on his AWOL, Apple TV and Hue drivers, and the research's recommendation. All 21 were posted together in issue #7, and **the owner signed off every one on 2026-12-06** (D10 and D17 as amended by the hardware rounds). "Q" numbers are ET's and EC4's.
 
 | # | Decision | Basis |
 | --- | --- | --- |
@@ -219,4 +219,4 @@ Added 2026-12-05, after the build: how v1 meets each row of [`c4-av-guidelines.m
 | T103 | **Meets**: picture mode, blank screen, sleep timer and every key as programming commands (Send Key, Type Text). | `vz/programming.lua` | X3 |
 | T104 | **Meets**: the Inputs row, read with `C4:GetBoundProviderDevice` after init, beside the TV's own name for each input. | `vz/rows.lua` | — |
 
-**What this section leaves open.** Before the first install of v1 (its first beta included): **T43** and **T52** in `driver.xml` (the room connection and `composer_categories`); T54, T61, T87 and T99 are partial and may stay so, written down here. The departures D4, D5 and D6 rest on decisions the owner has not yet confirmed (issue #7).
+**What this section leaves open.** Before the first install of v1 (its first beta included): **T43** and **T52** in `driver.xml` (the room connection and `composer_categories`); T54, T61, T87 and T99 are partial and may stay so, written down here. The departures D4, D5 and D6 rest on decisions the owner signed off on 2026-12-06 (issue #7).
