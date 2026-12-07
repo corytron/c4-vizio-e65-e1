@@ -99,6 +99,16 @@ local devloop = nil
 if build_kind ~= "release" then
 	devloop = optional("common.devloop")
 end
+-- Development command (signed, dev builds only): which button-bar buttons
+-- Navigator shows, for finding what it draws (#24, proxy protocol 31.5
+-- _5-Proxyinterface.md: UPDATE_TRANSPORTS_BUTTONS { replace }).
+if devloop and type(devloop.set_signed_commands) == "function" then
+	devloop.set_signed_commands({
+		Transports_Buttons = function(params)
+			C4:SendToProxy(5001, "UPDATE_TRANSPORTS_BUTTONS", { replace = tostring(params.LIST or "") })
+		end,
+	})
+end
 
 local late_init_done = false
 

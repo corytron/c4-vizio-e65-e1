@@ -1316,8 +1316,30 @@ local function passthrough(self, params, depth)
 	return self:received(inner, rest, depth + 1)
 end
 
+-- The room asked for the TV (ON, SET_INPUT): tell it the level and mute
+-- again, so a room that had no volume device learns them. The proxy drops a
+-- level equal to the one it last took (hardware, 2026-12-06), so the level
+-- goes a step off first; the mute is told again only when muted, the
+-- opposite first. Owner's Navigator slider read 0 without it (#29).
+local function reannounce(self)
+	local told = self._told
+	local out = self._output or tvproxy.DEFAULT_OUTPUT
+	if told.volume ~= nil then
+		local off = told.volume > 0 and told.volume - 1 or 1
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
+	end
+	if told.mute == true then
+		notify(self, "MUTE_CHANGED", { MUTE = "False", OUTPUT = out })
+		notify(self, "MUTE_CHANGED", { MUTE = "True", OUTPUT = out })
+	end
+end
+
 local function power_command(self, name)
 	local on = name == "ON"
+	if on then
+		reannounce(self)
+	end
 	expect(self, "power", on, tvproxy.POWER_EXPECT_MS)
 	if not on then
 		call(self, "holds:stop_all", self._holds, "stop_all", "off")

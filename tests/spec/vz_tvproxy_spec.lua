@@ -1222,4 +1222,37 @@ describe("vz.tvproxy with the real vz.client", function()
 			assert.same({}, t.sent)
 		end)
 	end)
+	describe("the room's volume when it selects the TV (#29)", function()
+		it("tells the level again on ON, a step off first, and the mute only when muted", function()
+			local s = setup()
+			s.px:notify_from_poll("volume", 12, nil)
+			s.px:notify_from_poll("mute", false, nil)
+			s.sent = {}
+			s.px:received("ON", {})
+			local levels = {}
+			for _, n in ipairs(s.sent) do
+				if n.name == "VOLUME_LEVEL_CHANGED" then levels[#levels + 1] = n.params.LEVEL end
+				assert.are_not.equal("MUTE_CHANGED", n.name)
+			end
+			assert.same({ 11, 12 }, levels)
+			local m = setup()
+			m.px:notify_from_poll("mute", true, nil)
+			m.sent = {}
+			m.px:received("ON", {})
+			local mutes = {}
+			for _, n in ipairs(m.sent) do
+				if n.name == "MUTE_CHANGED" then mutes[#mutes + 1] = n.params.MUTE end
+			end
+			assert.same({ "False", "True" }, mutes)
+		end)
+
+		it("tells nothing on ON before it knows a level", function()
+			local s = setup()
+			s.sent = {}
+			s.px:received("ON", {})
+			for _, n in ipairs(s.sent) do
+				assert.are_not.equal("VOLUME_LEVEL_CHANGED", n.name)
+			end
+		end)
+	end)
 end)
