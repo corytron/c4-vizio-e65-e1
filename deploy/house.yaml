@@ -10,7 +10,7 @@
 # or v1.0-beta.1, build: the build number its package carries, which Composer
 # shows as Driver Version); drivers: names the release's packages without .c4z.
 environment: house
-release: v1.0
-build: 37
+release: v1.1
+build: 43
 drivers: vizio_e65_e1
 debug_mode: Off

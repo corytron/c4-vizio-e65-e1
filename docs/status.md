@@ -6,8 +6,8 @@ The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
 page disagree about the present, this page and the code win.
 
-**Version 1.0 "Groot" is released (build 37, 2026-12-06)** and runs on
-the house. It was researched, specified and built on 2026-12-05
+**Version 1.1 "Baby Groot" is released (build 43, 2026-12-06)** and runs
+on the house; 1.0 "Groot" (build 37) came the same day. It was researched, specified and built on 2026-12-05
 ([`v1-design.md`](v1-design.md), #2, pull request #6), checked on the
 owner's E65-E1 and an OS 3.4.3 controller on 2026-12-05 and 06 (the results
 are comments on #2 and Discussions #8 and #14), shipped to testers as
@@ -19,7 +19,7 @@ audio inputs (#19), and keeps the proxy's volume right after an update
 
 ## What runs on the house
 
-- **Release 1.0, build 37** (`deploy/house.yaml`), on device "VIZIO
+- **Release 1.1, build 43** (`deploy/house.yaml`), on device "VIZIO
   E65-E1" in the Office room, paired with the TV. Director bound the room's
   video, audio and volume end points to it, and the Office Apple TV is on
   its HDMI 2.
