@@ -110,8 +110,6 @@ on project board 6 "VIZIO E65-E1 driver".
   [`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md)
   and the Control4 checks K1 to K12 of
   [`edge-cases-control4.md`](edge-cases-control4.md).
-- **#7, the 21 decisions** D1 to D21 made while the owner was away
-  ([`v1-design.md`](v1-design.md) section 1): confirm or reverse each.
 - **The icons' look** is the owner's to approve
   ([`icons-design.md`](icons-design.md) section 7), and the
   checklist [`c4-av-guidelines.md`](c4-av-guidelines.md) still reads Open
@@ -128,8 +126,8 @@ on project board 6 "VIZIO E65-E1 driver".
   2026-12-06, #9). One package, `vizio_e65_e1.c4z`; Composer name
   "VIZIO E65-E1", model "E65-E1", manufacturer "VIZIO", creator
   "corytron (community)".
-- v1's decisions ([`v1-design.md`](v1-design.md) section 1) stand until
-  the owner reverses one in #7: the `tv` proxy as the only proxy, the
+- v1's decisions ([`v1-design.md`](v1-design.md) section 1), signed off
+  by the owner on 2026-12-06 (#7): the `tv` proxy as the only proxy, the
   address in the `TV Address` property, found and followed by the TV's
   identity, the token in the encrypted store only, pairing only on a click,
   minimum OS 3.3.0, TLS verification off for the TV with identity checked
