@@ -14,6 +14,8 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+## 1.1 "Baby Groot", build 43 (2026-12-06)
+
 ### Changed
 - **Navigator's TV remote**: Guide opens SmartCast Home and Input opens
   the TV's own input picker; Menu, Cancel (back) and Info work as before.
