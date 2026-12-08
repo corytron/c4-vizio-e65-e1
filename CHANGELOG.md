@@ -38,6 +38,8 @@ listed; what a prerelease brought is in the release that follows it.
   On Delay holds it too (#56).
 - **No extra power key** when quick power commands overlap a key the TV
   answers late (#56).
+- **A power-off that fails because the TV stays on** tells Control4 the TV
+  is still on, also right after a driver update (#56).
 
 ## 1.1 "Baby Groot", build 43 (2026-12-06)
 
