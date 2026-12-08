@@ -510,10 +510,11 @@ function H:snapshot()
 end
 
 -- I3, once per start: the first moment from 15 s after it at which the TV
--- has been on, and the driver has told the proxy ON, for 15 s, with nothing
--- changed at the TV and no Control4 command for 15 s; the proxy's variables
--- must hold the TV's real values then. (A TV the driver cannot see yet is
--- the poll's detection latency, not a stale proxy.)
+-- has been on, and the driver has told the proxy ON in this load, for 15 s,
+-- with nothing changed at the TV and no Control4 command for 15 s; the
+-- proxy's variables must hold the TV's real values then. (A TV the driver
+-- cannot see yet is the poll's detection latency, not a stale proxy; an ON
+-- told before a Director start says nothing about the new load.)
 function H:i3_due(limit)
 	local s = self.i3_start
 	if s == nil then
@@ -643,6 +644,7 @@ function H:load(dit, kind)
 		self:say(t, kind == "startup" and "Director starts the driver" or "the driver is updated in place")
 	end
 	self.i3_start = t
+	self.told_on = nil -- I3 waits for this load's ON (see i3_due)
 	local before = self:snapshot()
 	self.before = before
 	env.OnDriverInit(dit)

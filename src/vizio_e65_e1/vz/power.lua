@@ -100,9 +100,10 @@
 --   ctx.log          common.log's shape; ctx.proto default require("vz.proto")
 --
 --   power:start(dit)        from OnDriverLateInit with its init type: reads
---                           only; resumes a pending ON after "DIT_UPDATING"
---   power:stop()            from OnDriverDestroyed: timers end, the pending ON
---                           stays persisted (an update resumes it)
+--                           only; resumes a pending ON, or an OFF whose key
+--                           went (#41), after "DIT_UPDATING"
+--   power:stop()            from OnDriverDestroyed: timers end, the pending
+--                           command stays persisted (an update resumes it)
 --   power:on(reason)        a Control4 ON (reason: "proxy", "programming", ...)
 --   power:off(reason)       a Control4 OFF
 --   power:held_input(binding, cname) -> true | false
@@ -183,6 +184,18 @@
 --         Wake-on-LAN burst (WOL_PACKETS rounds WOL_GAP_MS apart, each round
 --         one packet to every MAC known, wired and Wi-Fi), then the reads go
 --         on; once the TV answers, as above. Never on a timer outside an ON.
+--         Not while the ON waits out a replaced OFF's key, and only on
+--         silence one of the ON's own reads met, never on what the command
+--         it replaced read (#42: an Eco TV's FAILURE counts as silence only
+--         for the OFF it confirms, while the TV still shuts its network down;
+--         D7's "if the API is silent"). The driver's client delivers a
+--         no_host only once vz.address's identity check has answered
+--         (driver.lua, #40, #43), so a TV not verified yet is no silence.
+--       - A burst that went out less than WAKE_WINDOW_MS before the deadline
+--         moves the deadline once to the end of that window, at most
+--         DEADLINE_CAP_MS from receipt, persisted with the ON (#46: an Eco
+--         boot after Wake-on-LAN plus one identity check; Power-On Failed
+--         only for a TV still off then).
 --       - In the first STARTUP_GUARD_MS after start("DIT_STARTUP"), an ON
 --         that finds the TV off or silent is ignored (a rule, no event; EC4
 --         Q10); one that finds it on lands.
@@ -208,13 +221,21 @@
 --   Every key goes only right after a read no older than FRESH_MS that shows
 --   the opposite state, and only from the answer that the read since the
 --   previous key brought (contract §1.4; ET F8: on one firmware "power on"
---   toggled). A key already handed to the client is never recalled.
+--   toggled). A key already handed to the client is never recalled, and a
+--   key still in flight passes from a replaced command to the one replacing
+--   it, through any chain of replacements (#44): of the newcomer's own kind,
+--   it is the newcomer's key (no second one within CONFIRM_MS); of the other
+--   kind, it is the opposite key waited out.
 --
 -- Persisted (ctx.persist): PERSIST.INTENT, the pending Control4 ON ({ v,
--- kind, reason, received, deadline, input, cname, keys, key_at, wol, woke },
--- epoch milliseconds), deleted when it ends; PERSIST.SEEN, the last power state
--- announced (true or false), compared once at start() and never re-applied
--- (EC4 T1, T6).
+-- kind, reason, received, deadline, input, cname, keys, key_at, wol, wol_at,
+-- woke, extended }), or an OFF once its POWER_OFF was pressed ({ v, kind =
+-- "off", reason, received, deadline, keys, key_at }, #41), epoch
+-- milliseconds, deleted when it ends; an update resumes either until its
+-- deadline (an OFF holds the mute and input reads and its outcome, never a
+-- new key before CONFIRM_MS from the first). PERSIST.SEEN, the last power
+-- state announced (true or false), compared once at start() and never
+-- re-applied (EC4 T1, T6).
 --
 -- Never: sends the power toggle (11,2) (vz.proto refuses it anyway), a power
 -- key without the fresh read, a Wake-on-LAN outside an ON that met silence or
@@ -235,6 +256,10 @@ M.WOL_GAP_MS = 1000         -- between the rounds (D7)
 M.STARTUP_GUARD_MS = 30000  -- an ON this soon after a Director start, the TV off, is ignored (D12, EC4 Q10)
 M.SILENT_CONFIRM = 2        -- reads in a row without an answer before silence counts (ET P14: never one)
 M.LATE_ADOPT_MS = 30000     -- a boot this soon after a failed ON is that ON's (AWOL PE25)
+-- #46: an Eco boot after Wake-on-LAN (about 6 s, hardware 2026-12-06) plus one
+-- identity check of the woken TV (vz/identity.lua: 3 s to connect)
+M.WAKE_WINDOW_MS = 10000
+M.DEADLINE_CAP_MS = 30000   -- #46: a deadline moved for a late wake, at most this far from receipt
 
 -- The two dealer delays (D15; docs/v1-design.md §3): exact property names,
 -- ranges and defaults of driver.xml.
@@ -318,6 +343,8 @@ local PHRASES = {
 		unpaired = "Power-off failed: not paired",
 		pairing_lost = "Power-off failed: pairing lost",
 		superseded = "Power-off replaced by ON",
+		dropped_at_start = "Power-off dropped: Director restarted",
+		expired = "Power-off expired during the update",
 		silence = "Turned off (TV went silent: Eco)",
 		already_off = "Off (it was already off)",
 		stayed_off = "Off (the TV never came on)",
@@ -756,7 +783,8 @@ function P:announce(new, own)
 		self._resolve = nil
 		if r.before ~= nil and r.before ~= new then
 			evs[1] = new and EV.POWERED_ON or EV.POWERED_OFF
-			if not matching and not (new and r.intent) then
+			-- r.intent: the kind of the command pending at start (#41: an OFF too)
+			if not matching and r.intent ~= (new and "on" or "off") then
 				evs[2] = new and EV.ON_OUTSIDE or EV.OFF_OUTSIDE
 			end
 		end
@@ -794,6 +822,9 @@ function P:catch_up(it)
 	if self._truth ~= self._seen then
 		return self:announce(self._truth, it ~= nil and it.mute == self._truth)
 	end
+	-- the command resumed at start has ended without a change: its record
+	-- must not decide a later change's events (an outside OFF, #41)
+	self._resolve = nil
 	self:tell(self._truth and "ON" or "OFF")
 end
 
@@ -949,20 +980,32 @@ function P:new_intent(kind, reason, from)
 	local now = self:now()
 	local it = { kind = kind, reason = reason, from = from or "command", received = now, keys = 0 }
 	it.deadline = now + (kind == "on" and M.DEADLINE_MS or M.OFF_DEADLINE_MS)
+	it.seq0 = self._seq -- observations up to here were made before this command (#40)
 	if kind == "on" then
 		it.switch_ms, it.report_ms = self:delays()
 	end
 	return it
 end
 
--- The pending ON as persisted (D12): epoch milliseconds, no secret.
+-- The pending ON as persisted (D12), and an OFF once its POWER_OFF was
+-- pressed (#41: an update inside its shutdown resumes it, rather than reading
+-- the TV that still reads on as an outside ON); epoch milliseconds, no secret.
 function P:save(it)
-	if it.kind ~= "on" or it.late then
+	if it.late then
+		return
+	end
+	if it.kind == "off" then
+		if it.keys > 0 then
+			self:persist_set(M.PERSIST.INTENT, { v = 1, kind = "off", reason = it.reason, received = it.received,
+				deadline = it.deadline, keys = it.keys, key_at = it.key_at })
+		else
+			self:persist_delete(M.PERSIST.INTENT) -- no key went (#44: a handed-on key not taken)
+		end
 		return
 	end
 	self:persist_set(M.PERSIST.INTENT, { v = 1, kind = "on", reason = it.reason, received = it.received,
 		deadline = it.deadline, input = it.input, cname = it.input_cname, keys = it.keys, key_at = it.key_at,
-		wol = it.wol or false, woke = it.woke or false })
+		wol = it.wol or false, wol_at = it.wol_at, woke = it.woke or false, extended = it.extended or false })
 end
 
 function P:begin(it)
@@ -984,9 +1027,7 @@ function P:end_intent(it)
 	self:disarm("deadline")
 	self:disarm("settle")
 	self:wol_stop()
-	if it.kind == "on" then
-		self:persist_delete(M.PERSIST.INTENT)
-	end
+	self:persist_delete(M.PERSIST.INTENT) -- an ON's, or an OFF's once its key went (#41)
 	if not self:wants_reads() then
 		self:disarm("read")
 	end
@@ -1002,7 +1043,16 @@ function P:replace(it, new)
 		end
 	else
 		new.key_seq = it.key_seq -- nothing read before the replaced command's key decides anything
-		if it.key_busy then
+		-- #44: the key in flight, `it`'s own or one an earlier replaced
+		-- command handed on, goes with the newcomer however long the chain
+		local flying = it.key_busy and it or it.inflight
+		if flying and flying.kind == new.kind then
+			-- it does what the newcomer asks: the newcomer's own key (no
+			-- second one within CONFIRM_MS), refined when its answer comes
+			new.inflight, new.keys, new.key_at = flying, 1, self:now()
+			new.woke = new.kind == "on" or nil
+		elseif flying then
+			new.inflight = flying
 			new.opposite_at = self:now() -- refined when the key's answer comes (pressed)
 			new.opposite_pending = true
 		elseif it.keys > 0 and it.key_at then
@@ -1155,6 +1205,17 @@ function P:step_on(it, f, now)
 		end
 		return self:read_soon(M.READ_MS)
 	end
+	if waiting_out(it, now) then
+		return self:read_soon(M.READ_MS) -- #42: no burst while the replaced OFF's key is waited out
+	end
+	if not it.wol and f.seq <= (it.seq0 or 0) then
+		-- The burst only on silence this ON's own read met (T80: "an ON that
+		-- met silence"), never on a verdict the command it replaced was
+		-- given: an Eco TV's FAILURE, silence only for the OFF it confirms
+		-- (#42: the TV still answers while it shuts its network down), or a
+		-- no_host whose identity check began before the TV woke (#40)
+		return self:read_soon(0)
+	end
 	if not it.wol then
 		self:wol_start(it)
 	end
@@ -1233,16 +1294,29 @@ function P:pressed(it, name, r)
 	it.key_seq = self._seq
 	local cur = self._intent
 	if cur ~= it then
-		-- replaced while in flight: the newcomer waits from now if it went
+		-- replaced while in flight (#44: by a chain of commands too, each
+		-- handing it on in replace): the newcomer waits from now if it went
 		-- out, and not at all if it did not
-		if cur and cur.opposite_pending then
-			cur.opposite_pending = nil
-			if acted then
-				cur.opposite_at = self:now()
-				cur.mute = it.kind == "on"
-				cur.key_seq = it.key_seq
-			else
-				cur.opposite_at, cur.mute = nil, nil
+		if cur and cur.inflight == it then
+			cur.inflight = nil
+			if cur.kind == it.kind then
+				-- the newcomer's own key (replace): counted when it went out
+				if acted then
+					cur.key_at, cur.key_seq = self:now(), it.key_seq
+				else
+					cur.keys = cur.keys - 1
+					cur.key_at = cur.keys > 0 and cur.key_at or nil
+				end
+				self:save(cur)
+			elseif cur.opposite_pending then
+				cur.opposite_pending = nil
+				if acted then
+					cur.opposite_at = self:now()
+					cur.mute = it.kind == "on"
+					cur.key_seq = it.key_seq
+				else
+					cur.opposite_at, cur.mute = nil, nil
+				end
 			end
 		end
 		return self:step()
@@ -1398,6 +1472,13 @@ function P:fail(it, reason)
 		self:fire(EV.ON_FAILED)
 	else
 		self:outcome(it, "failed", reason)
+		-- an OFF that failed without a fresh On read (the TV answered failure
+		-- or went silent: an Eco shutdown, a remote's power off) leaves the
+		-- proxy as it is: the On truth is stale, and the poll settles it
+		local l = self._last
+		if self._truth == true and l ~= nil and l.on ~= true then
+			return
+		end
 	end
 	self:catch_up(it)
 end
@@ -1438,7 +1519,33 @@ function P:on_deadline()
 	if not it or it.landed then
 		return
 	end
+	if self:extend(it) then
+		return
+	end
 	self:fail(it, self:fail_reason(it))
+end
+
+-- #46: an ON whose Wake-on-LAN went out less than WAKE_WINDOW_MS before its
+-- deadline (an Eco TV that met the ON while shutting its network down: about
+-- 7 s of FAILURE, silence found, then about 6 s to boot and an identity check)
+-- gets the rest of that window, once, at most DEADLINE_CAP_MS from receipt,
+-- persisted so a resumed ON keeps it. Power-On Failed is for a TV still off
+-- then (D7, T101), not for one that is waking.
+function P:extend(it)
+	if it.kind ~= "on" or it.extended or not it.wol_at then
+		return false
+	end
+	local now = self:now()
+	local until_ms = math.min(it.wol_at + M.WAKE_WINDOW_MS, it.received + M.DEADLINE_CAP_MS)
+	if until_ms <= now then
+		return false
+	end
+	it.extended, it.deadline = true, until_ms
+	self:save(it)
+	self.log.info("vizio power: Wake-on-LAN went out %d ms ago: the ON waits %d ms more for the TV to wake",
+		now - it.wol_at, until_ms - now)
+	self:arm("deadline", until_ms - now, P.on_deadline)
+	return true
 end
 
 -- A boot after a failed ON that woke the TV: that ON's, late (AWOL PE25).
@@ -1508,7 +1615,10 @@ function P:start(dit)
 		before = seen
 		self._seen = seen
 	end
-	self._resolve = { before = before, intent = type(saved) == "table" }
+	-- intent: the kind of the command pending (#41: an OFF too; a record
+	-- without a kind is an earlier build's ON)
+	self._resolve = { before = before, intent = type(saved) == "table" and (saved.kind == "off" and "off" or "on")
+		or nil }
 	if type(saved) == "table" and self._intent == nil then
 		self:resume(saved, dit)
 	end
@@ -1525,14 +1635,28 @@ end
 
 -- D12, EC4 L2 and T3: an ON an update interrupted goes on until its
 -- deadline; after a Director start (or past its deadline) it is dropped.
+-- #41: so does an OFF whose POWER_OFF went: the TV still reads on for a few
+-- seconds of its shutdown and mutes itself, which the resumed OFF waits
+-- through (phase "stopping", so the poller holds the mute and the input; the
+-- On it reads is not announced) and confirms as Control4's OFF; no second
+-- key before CONFIRM_MS from the first.
 function P:resume(saved, dit)
 	local now = self:now()
 	local deadline = tonumber(saved.deadline)
 	local received = tonumber(saved.received)
-	if dit == "DIT_UPDATING" and saved.kind == "on" and deadline and received and deadline > now then
-		local it = { kind = "on", reason = saved.reason or "resume", from = "resume", received = received,
-			deadline = deadline, input = saved.input, input_cname = saved.cname, keys = tonumber(saved.keys) or 0,
-			key_at = tonumber(saved.key_at), wol = saved.wol == true, woke = saved.woke == true }
+	local kind = saved.kind == "off" and "off" or "on"
+	if dit == "DIT_UPDATING" and deadline and received and deadline > now then
+		local it = { kind = kind, reason = saved.reason or "resume", from = "resume", received = received,
+			deadline = deadline, keys = tonumber(saved.keys) or 0, key_at = tonumber(saved.key_at) }
+		if kind == "off" then
+			it.mute = true -- the shutdown it resumes still reads on
+			self._intent = it
+			self._reason = it.reason
+			self:last_action("Power-off resumed after the update")
+			return
+		end
+		it.input, it.input_cname, it.wol, it.woke = saved.input, saved.cname, saved.wol == true, saved.woke == true
+		it.wol_at, it.extended = tonumber(saved.wol_at), saved.extended == true
 		it.switch_ms, it.report_ms = self:delays() -- read again at the resume (AWOL PE2, PE7)
 		self._intent = it
 		self._reason = it.reason
@@ -1540,7 +1664,7 @@ function P:resume(saved, dit)
 		return
 	end
 	self:persist_delete(M.PERSIST.INTENT)
-	self:last_action(PHRASES.on[dit == "DIT_UPDATING" and "expired" or "dropped_at_start"])
+	self:last_action(PHRASES[kind][dit == "DIT_UPDATING" and "expired" or "dropped_at_start"])
 end
 
 function P:stop()

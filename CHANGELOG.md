@@ -14,6 +14,21 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+### Fixed
+- **Power-On Failed no longer fires for an Eco-mode TV that is still
+  waking**: a power-on that meets the TV's shutdown waits for its network to
+  go quiet before waking it, and allows the wake its time (#42, #46).
+- **A TV turned on by its own remote is seen sooner**, so a room OFF right
+  after it turns the TV off instead of finding it "already off" (#40, #43).
+- **Updating the driver while the TV turns off** finishes the power-off
+  instead of reporting the TV on and muted (#41).
+- **Control4's input and mute for the TV** are right after an update made
+  while the TV was off, or after a power-on that was cancelled (#45, #54).
+- **One power key per command**: an OFF, input change and OFF in quick
+  succession no longer press POWER_OFF twice (#44).
+- **A failed power-off no longer tells Control4 the TV is on** while it is
+  going quiet in Eco mode (#54).
+
 ## 1.1 "Baby Groot", build 43 (2026-12-06)
 
 ### Changed

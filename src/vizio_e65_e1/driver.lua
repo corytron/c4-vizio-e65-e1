@@ -273,13 +273,24 @@ local power_address = {
 }
 
 -- vz.power's view of the client: the client itself, except that a power read
--- answered no_host (the address not verified, a TV that went silent) asks
--- vz.address to read the identity now, the hook it offers for a Control4 ON
--- (ET A5, address:verify_now; a check already running is joined), so a TV
--- woken inside the ON's window is used inside it, not at the next 60 s
--- re-check. Power reads only during its sequences and once at start. The
--- client's reachability verdict goes along, so power can tell a no_host
--- that means the TV stopped answering (silence) from a missing address.
+-- answered no_host (the address not verified, a TV that went silent) has
+-- vz.address read the identity now (ET A5; a check already running is
+-- joined), so a TV woken inside the ON's window is used inside it, not at the
+-- next 60 s re-check, and waits for that check before power hears anything
+-- (#40, #43): vz.address withholds the TV until its identity answers, after
+-- a start or an update and after the TV stopped answering, so a no_host
+-- alone says nothing about the TV now (an Eco TV switched on by its remote
+-- stays withheld for up to a minute). When the check verifies the TV, the
+-- read goes again and power gets the TV's answer; when it does not (silence,
+-- another device, no address), power gets the no_host, now a verdict, and
+-- takes it as before (silence or a missing address). address:recheck is the
+-- check with a callback (verify_now has none); with the address already
+-- unverified (a no_host says it is) it only tells on_change again, and it
+-- answers every caller unless vz.address stops, which only the teardown
+-- does, power stopping with it.
+-- Power reads only during its sequences and once at start. The client's
+-- reachability verdict goes along, so power can tell a no_host that means
+-- the TV stopped answering (silence) from a missing address.
 local power_client = {
 	request = function(_, desc, done)
 		local c = S.client
@@ -287,10 +298,40 @@ local power_client = {
 			return false
 		end
 		return c:request(desc, function(r)
-			if type(r) == "table" and r.kind == "no_host" then
-				ask("address", "verify_now")
+			if type(r) ~= "table" or r.kind ~= "no_host" then
+				return done(r)
 			end
-			done(r)
+			local sent = false
+			local function deliver(result)
+				if not sent then
+					sent = true
+					done(result)
+				end
+			end
+			local function again()
+				local now_c = S.client
+				if not now_c or now_c:request(desc, deliver) == false then
+					deliver(r)
+				end
+			end
+			local a = S.address
+			if type(a) ~= "table" then
+				return deliver(r)
+			end
+			if ask("address", "verified") then
+				return again() -- verified since the client answered
+			end
+			local ok, err = pcall(a.recheck, a, function(same)
+				if same then
+					again()
+				else
+					deliver(r)
+				end
+			end)
+			if not ok then
+				log.error("address:recheck failed: %s", tostring(err))
+				deliver(r)
+			end
 		end)
 	end,
 	keys = function(_, list, done)

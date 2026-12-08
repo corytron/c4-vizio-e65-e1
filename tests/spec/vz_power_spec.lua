@@ -1323,4 +1323,245 @@ describe("vz.power", function()
 			assert.has_error(function() power_mod.new({}) end)
 		end)
 	end)
+
+	-- What tvsim (#38, docs/tvsim-model.md) found and the real Lua reproduced
+	-- (tests/spec/tvsim_replay_spec.lua). The timings are the E65-E1's
+	-- (hardware 2026-12-06): Quick Start off about 2.5 s; Eco answers
+	-- power_mode with FAILURE for about 7 s after POWER_OFF, then is silent;
+	-- Wake-on-LAN after the silence wakes it in about 6 s. No GPU here: each
+	-- is one timeline on the manual clock (the GPU's Monte Carlo found them).
+	describe("the tvsim findings", function()
+		-- Eco, POWER_OFF taken at T0, the TV's answers scripted: it reads 1
+		-- until 1.5 s, then FAILURE (from here on); Wake-on-LAN wakes it in
+		-- 6 s, but only once it is silent. Returns go_silent(), which runs
+		-- the clock to `silent_at` after T0 and makes the TV silent.
+		local function eco_off(h, silent_at)
+			h.setting = "Eco Mode"
+			h.tv.takes_keys = false
+			h.wake_on_wol(6000, 1)
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.power:off("proxy")
+			h.run(0)
+			assert.same({ "POWER_OFF" }, key_names(h))
+			h.run(1500)
+			h.tv.read_answer = { ok = false, kind = "failure", code = 500 }
+			return function()
+				h.run(T0 + silent_at - h.now)
+				h.tv.read_answer = nil
+				h.tv.silent = true
+			end
+		end
+
+		it("spends no Wake-on-LAN on an Eco TV that still answers FAILURE after an OFF that landed (#42)", function()
+			local h = sim()
+			local go_silent = eco_off(h, 8500)
+			h.run(1600) -- two FAILURE reads: the OFF lands (silence after POWER_OFF, Eco)
+			assert.equal("Turned off (TV went silent: Eco)", last(h.actions))
+			h.run(400)
+			h.power:on("proxy") -- the room selected again, within 2 s of the last FAILURE
+			h.run(0)
+			assert.same({}, h.wol, "no burst while the TV answers")
+			h.run(4000)
+			assert.same({}, h.wol, "FAILURE is no silence for an ON")
+			go_silent()
+			h.run(3500)
+			assert.equal(6, #h.wol)
+			assert.is_true(h.wol[1].at >= T0 + 8500, "the burst after the silence")
+			h.run(10000)
+			assert.is_true(h.power:state().on)
+			assert.same({ "Powered Off", "Powered On" }, h.events, "no Power-On Failed")
+			assert.equal(1, #h.settled)
+		end)
+
+		it("spends no Wake-on-LAN while an ON waits out the Eco OFF it replaced (#42)", function()
+			local h = sim()
+			local go_silent = eco_off(h, 8500)
+			h.run(600) -- one FAILURE read inside the OFF: taken as silence for that OFF
+			h.power:on("proxy") -- 2.1 s after the OFF
+			h.run(0)
+			assert.same({}, h.wol, "the OFF's FAILURE is no silence for the ON")
+			go_silent()
+			h.run(1000)
+			assert.same({}, h.wol, "silent, but the OFF's key is still waited out")
+			h.run(T0 + power_mod.CONFIRM_MS + 3500 - h.now)
+			assert.equal(6, #h.wol)
+			assert.is_true(h.wol[1].at >= T0 + power_mod.CONFIRM_MS, "the burst after CONFIRM_MS from the key")
+			h.run(10000)
+			assert.is_true(h.power:state().on)
+			assert.same({}, h.events, "no Power-On Failed: the burst reached a silent TV")
+			assert.same({ "POWER_OFF" }, key_names(h), "an Eco TV woken by Wake-on-LAN needs no POWER_ON")
+		end)
+
+		-- tvsim trial 2619: the OFF's identity check began before the TV
+		-- woke and answered silence after it had; the ON replacing that OFF
+		-- reads again (its own check then verifies the TV) before any burst.
+		it("spends the burst only on silence its own read met, never on the replaced command's (#40)", function()
+			local h = sim()
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.run(3000)
+			h.tv.read_answer = { ok = false, kind = "no_host" } -- vz.address withholds the TV...
+			h.reachable = false -- ...that stopped answering
+			h.power:off("proxy")
+			h.run(0)
+			assert.same({}, key_names(h), "silence of unknown cause: no key")
+			h.run(500)
+			h.tv.read_answer = nil -- its identity answers again: the TV is on
+			h.power:on("proxy")
+			h.run(0)
+			assert.same({}, h.wol, "the OFF's no_host was the OFF's, not this ON's")
+			h.run(1000)
+			assert.same({}, h.wol)
+			assert.same({ "ON", "ON" }, note_names(h))
+			assert.equal("On (it was already on)", last(h.actions))
+		end)
+
+		it("moves the deadline once when the Wake-on-LAN went out late, and lands a TV waking inside it (#46)",
+			function()
+				local h = sim()
+				h.setting = "Eco Mode"
+				h.tv.read_answer = { ok = false, kind = "failure", code = 500 } -- the remote turned it off
+				h.power:start("DIT_ADDING")
+				h.power:on("proxy")
+				h.run(12000)
+				h.tv.read_answer = nil
+				h.tv.silent = true
+				h.wake_on_wol(8500, 1) -- a slow Eco boot: answers 20.5 s after the ON
+				h.run(1000)
+				assert.is_true(#h.wol >= 2, "the burst starts at the silence")
+				local wol_at = h.wol[1].at
+				h.run(power_mod.DEADLINE_MS + 100 - (h.now - T0))
+				assert.same({}, h.events, "no Power-On Failed at 20 s for a TV that is waking")
+				local saved = h.store[power_mod.PERSIST.INTENT]
+				assert.equal(wol_at + power_mod.WAKE_WINDOW_MS, saved.deadline, "persisted for a resume")
+				assert.is_true(saved.extended)
+				h.run(2000)
+				assert.is_true(h.power:state().on)
+				assert.same({ "Powered On" }, h.events)
+				assert.matches("^Turned on in %d+ s$", last(h.actions))
+			end)
+
+		it("fails at the end of the moved deadline, once, for a TV that never wakes (#46)", function()
+			local h = sim()
+			h.setting = "Eco Mode"
+			h.tv.read_answer = { ok = false, kind = "failure", code = 500 }
+			h.power:start("DIT_ADDING")
+			h.power:on("proxy")
+			h.run(15000)
+			h.tv.read_answer = nil
+			h.tv.silent = true
+			h.run(1000)
+			local wol_at = h.wol[1].at
+			local cap = T0 + power_mod.DEADLINE_CAP_MS
+			local due = math.min(wol_at + power_mod.WAKE_WINDOW_MS, cap)
+			h.run(due - 100 - h.now)
+			assert.same({}, h.events)
+			h.run(100)
+			assert.same({ "Power-On Failed" }, h.events)
+			assert.equal("eco", h.power:state().reason)
+			h.run(60000)
+			assert.same({ "Power-On Failed" }, h.events)
+			assert.equal(6, #h.wol, "one burst per ON")
+		end)
+
+		it("resumes an OFF whose key went when an update cuts the shutdown short (#41)", function()
+			local store = {}
+			local a = sim({ store = store })
+			a.tv.off_ms = 2500
+			a.power:start("DIT_ADDING")
+			a.observe(true)
+			a.power:off("proxy")
+			a.run(0)
+			assert.same({ "POWER_OFF" }, key_names(a))
+			assert.equal("off", store[power_mod.PERSIST.INTENT].kind, "persisted once the key went")
+			a.run(700)
+			a.power:stop() -- the update, 0.7 s into the shutdown
+
+			local b = sim({ store = store, fire_outside = true })
+			b.now = T0 + 700
+			b.changes[1] = { at = T0 + 2500, power = 0 } -- the same TV, still shutting down
+			b.power:start("DIT_UPDATING")
+			assert.equal("Power-off resumed after the update", b.actions[1])
+			assert.equal("stopping", b.power:state().phase, "the poller holds the shutdown mute and input")
+			b.observe(true) -- it still reads on
+			b.run(1000)
+			assert.same({}, note_names(b), "no ON told for a TV shutting down")
+			assert.equal("stopping", b.power:state().phase)
+			b.run(2000)
+			assert.same({ "OFF" }, note_names(b))
+			assert.is_true(b.notes[1].info.answer, "Control4's OFF, answered")
+			assert.same({ "Powered Off" }, b.events, "no Turned Off Outside Control4")
+			assert.same({}, key_names(b), "no second key")
+			assert.equal("idle", b.power:state().phase)
+			assert.is_nil(store[power_mod.PERSIST.INTENT])
+		end)
+
+		-- review of #55: a resumed OFF that failed left the start's record, so
+		-- a later power-off by the TV's remote was taken as that OFF's doing
+		it("a resumed OFF that fails does not hide a later outside OFF (#41)", function()
+			local store = {}
+			local a = sim({ store = store })
+			a.power:start("DIT_ADDING")
+			a.observe(true)
+			a.power:off("proxy")
+			a.run(0)
+			a.power:stop()
+
+			local b = sim({ store = store, fire_outside = true })
+			b.now = T0 + 700
+			b.tv.takes_keys = false -- the TV stays on
+			b.power:start("DIT_UPDATING")
+			b.observe(true)
+			b.run(power_mod.OFF_DEADLINE_MS + 1000)
+			assert.equal("idle", b.power:state().phase)
+			b.events = {}
+			b.tv.power = 0
+			b.observe(false) -- the poll finds it turned off by its remote
+			assert.same({ "Powered Off", "Turned Off Outside Control4" }, b.events)
+		end)
+
+		it("drops a pending OFF after a Director start or past its deadline (#41)", function()
+			for _, case in ipairs({ { "DIT_STARTUP", 1000, "Power-off dropped: Director restarted" },
+				{ "DIT_UPDATING", power_mod.OFF_DEADLINE_MS + 1000, "Power-off expired during the update" } }) do
+				local store = {}
+				local a = sim({ store = store })
+				a.power:start("DIT_ADDING")
+				a.observe(true)
+				a.power:off("proxy")
+				a.run(0)
+				a.power:stop()
+				local b = sim({ store = store })
+				b.now = T0 + case[2]
+				b.power:start(case[1])
+				assert.equal(case[3], b.actions[1])
+				assert.is_nil(store[power_mod.PERSIST.INTENT])
+				assert.equal("idle", b.power:state().phase)
+			end
+		end)
+
+		it("carries a POWER_OFF in flight through OFF, SET_INPUT and OFF: one key (#44)", function()
+			local h = sim()
+			h.tv.off_ms = 2500 -- still reads 1 while it shuts down
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.manual = true -- the key waits in the client (behind an input set's settle)
+			h.power:off("proxy")
+			h.run(800)
+			assert.is_true(h.power:held_input(1001, "hdmi2")) -- a SET_INPUT replaces the OFF
+			h.run(700)
+			h.power:off("proxy") -- and a second OFF replaces that
+			h.manual = false
+			h.run(0) -- the first POWER_OFF reaches the TV now
+			h.run(1500)
+			assert.same({ "POWER_OFF" }, key_names(h), "no second POWER_OFF on a read of the shutdown")
+			h.run(5000)
+			assert.same({ "POWER_OFF" }, key_names(h))
+			assert.is_false(h.power:state().on)
+			assert.equal("ON", note_names(h)[1])
+			assert.equal("OFF", last(h.notes).name)
+			assert.matches("^Turned off in %d+ s$", last(h.actions))
+			assert_fresh_keys(h)
+		end)
+	end)
 end)

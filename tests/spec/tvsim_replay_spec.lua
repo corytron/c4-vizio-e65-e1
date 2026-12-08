@@ -3,9 +3,12 @@
 -- Carlo model (gpu_toolkit.tvsim, VM-side only) ran millions of timelines of
 -- power, poll and proxy; tests/fixtures/tvsim_cases.lua keeps the ones that
 -- matter: hand-written timelines and passing trials that exercise each of the
--- six invariants (expect = "pass"), and the model's counterexamples that the
--- real driver reproduces (expect = "fail": real bugs, pending here with their
--- issue until fixed). tests/helpers/tvsim_replay.lua runs each one through
+-- six invariants (expect = "pass"), the counterexamples of earlier runs, now
+-- fixed, as regressions ("fixed #N", expect = "pass"), and the model's
+-- counterexamples that the real driver reproduces (expect = "fail": real
+-- bugs, pending here with their issue until fixed, and known limitations,
+-- with limit giving the reason, pending for good).
+-- tests/helpers/tvsim_replay.lua runs each one through
 -- driver.lua and every vz.* module under the fake runtime, with the TV and
 -- the Control4 proxy modelled as the hardware notes of 2026-12-06 describe
 -- them, and checks:
@@ -53,6 +56,17 @@ describe("tvsim's timelines against the real driver (#38)", function()
 			it("keeps every invariant: " .. c.name, function()
 				local r = replay.run(c)
 				assert.same({}, broken(r))
+			end)
+		elseif c.limit then
+			-- A known limitation (gpu_toolkit.tvsim KNOWN_LIMITS): real, left as
+			-- documented, with its reason; pending for good.
+			it("reproduces a known limitation (#" .. tostring(c.issue) .. "): " .. c.name, function()
+				local r = replay.run(c)
+				local now = broken(r)
+				assert.is_true(#now > 0, "this known limitation no longer breaks an invariant; "
+					.. "drop it from KNOWN_LIMITS and regenerate the fixture with tools/tvsim.sh --write-fixture")
+				pending("known limitation, issue #" .. tostring(c.issue) .. ": " .. tostring(c.limit) .. " ("
+					.. table.concat(now, "; ") .. ")")
 			end)
 		else
 			it("reproduces a real bug (#" .. tostring(c.issue) .. "): " .. c.name, function()
