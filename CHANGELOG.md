@@ -14,6 +14,11 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+### Changed
+- **The TV's Eco power mode is not supported**: use Quick Start. The
+  driver still tries Wake-on-LAN for a TV in Eco, but power-on in Eco is a
+  best effort, not tested or fixed when it misbehaves (#54).
+
 ### Fixed
 - **Power-On Failed no longer fires for an Eco-mode TV that is still
   waking**: a power-on that meets the TV's shutdown waits for its network to
