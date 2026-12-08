@@ -497,6 +497,7 @@ function H:sample(t, before)
 	elseif w and not (w.kind == "off" and self.tv.ps == "shutdown") then
 		self:say(t, "window closes")
 		self.win = nil
+		self.idle_since = t -- I3 waits 15 s from here too
 	end
 	if self.phase_was ~= phase then
 		self:say(t, "driver: phase " .. phase)
@@ -511,7 +512,8 @@ end
 
 -- I3, once per start: the first moment from 15 s after it at which the TV
 -- has been on, and the driver has told the proxy ON in this load, for 15 s,
--- with nothing changed at the TV and no Control4 command for 15 s; the
+-- with nothing changed at the TV and no Control4 command, received or still
+-- under way (a power window open), for 15 s; the
 -- proxy's variables must hold the TV's real values then. (A TV the driver
 -- cannot see yet is the poll's detection latency, not a stale proxy; an ON
 -- told before a Director start says nothing about the new load.)
@@ -521,11 +523,12 @@ function H:i3_due(limit)
 		return
 	end
 	local tv = self.tv
-	if tv.ps ~= "on" or not tv.up_since or not self.told_on then
+	if tv.ps ~= "on" or not tv.up_since or not self.told_on or self.win then
 		return
 	end
 	local at = math.max(s + M.SETTLE_CHECK_MS, tv.up_since + M.SETTLE_CHECK_MS, self.told_on + M.SETTLE_CHECK_MS,
-		(self.last_change or -1e9) + M.SETTLE_CHECK_MS, self.last_cmd_at + M.SETTLE_CHECK_MS)
+		(self.last_change or -1e9) + M.SETTLE_CHECK_MS, self.last_cmd_at + M.SETTLE_CHECK_MS,
+		(self.idle_since or -1e9) + M.SETTLE_CHECK_MS)
 	if at > limit then
 		return
 	end

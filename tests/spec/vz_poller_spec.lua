@@ -281,6 +281,20 @@ describe("vz.poller", function()
 			assert.same({ field = "input", new = "hdmi2", old = "hdmi1" }, changes_of(s, "input")[1])
 		end)
 
+		-- tvsim I3 (#54): Control4 switched to HDMI 2 (tvproxy's read-back
+		-- told it), then a person went back to HDMI 1 before the next poll
+		it("compares with a value learned from another module's read-back (#54)", function()
+			local s = setup()
+			s.poller:start()
+			serve(s)
+			s.changes = {}
+			s.poller:learned("input", "hdmi2")
+			assert.same({}, s.changes, "learned is not a change")
+			assert.equal("hdmi2", s.poller:state().input)
+			advance(s, 10000) -- the TV still reads HDMI-1
+			assert.same({ field = "input", new = "hdmi1", old = "hdmi2" }, changes_of(s, "input")[1])
+		end)
+
 		it("compares tables by content: a list read again unchanged is no change", function()
 			local s = setup()
 			s.poller:start()

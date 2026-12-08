@@ -117,7 +117,13 @@ local function new_power()
 	end
 	function p.held_input(self, binding, cname)
 		table.insert(self.calls, { "held_input", binding, cname })
+		if self.held then
+			self.holding = binding -- as vz.power: state().held_input until it hands it on or drops it
+		end
 		return self.held
+	end
+	function p.state(self)
+		return { held_input = self.holding }
 	end
 	return p
 end
@@ -971,6 +977,7 @@ describe("vz.tvproxy", function()
 			s.px:received("SET_INPUT", { INPUT = 1000 })
 			s.clock.advance(5500) -- the TV is on and settled: power switches, its ON still held (Power On Delay)
 			s.poller.st.power = true
+			s.power.holding = nil
 			s.px:switch_input(1000, "power-on")
 			s.clock.advance(2050)
 			s.client.answer(s.client.open("set")[1], confirmed("HDMI-1"))
@@ -985,6 +992,23 @@ describe("vz.tvproxy", function()
 			s.px:switch_input(1002, "power-on")
 			s.client.answer(s.client.open("set")[1], confirmed("HDMI-3"))
 			assert.same({ { binding = 5001, name = "INPUT_CHANGED", params = { INPUT = 1002 } } }, s.sent)
+		end)
+
+		-- tvsim I3 (#54): a SET_INPUT that power dropped (the startup guard,
+		-- a failed or replaced ON) overtakes nothing: the held note is the
+		-- TV's input
+		it("keeps a held INPUT_CHANGED when power dropped the SET_INPUT that came after it (#54)", function()
+			local s = setup({ power = false })
+			s.power.held = true
+			s.px:notify_from_poll("power", false, nil)
+			s.px:notify_from_poll("input", "hdmi2", nil) -- held until the ON
+			s.px:received("SET_INPUT", { INPUT = 1003 })
+			s.power.holding = nil -- power drops it (ON ignored: Director just started)
+			s.clock.advance(50000)
+			s.sent = {}
+			s.px:notify_from_poll("power", true, false) -- the TV turned on by its remote
+			assert.same({ "ON", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ INPUT = 1001 }, s.sent[2].params)
 		end)
 
 		it("still sends a held INPUT_CHANGED at the ON when no newer SET_INPUT asked for another input (#41)",
