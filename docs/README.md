@@ -81,6 +81,10 @@ of the second build wave) cite the rows each meets.
   loop's pure-Lua hashes, fuzz inputs for the mDNS and TV-reply parsers,
   and a Monte Carlo of the power, poll and proxy logic. Never a driver or
   CI dependency; `tools/check.sh`'s `gpu` check runs them on that host.
+- [`tvsim-model.md`](tvsim-model.md) (record, 2026-12-08, #38): the model
+  that tvsim, the GPU Monte Carlo of the power, poll and proxy logic, runs,
+  with every rule's Lua lines, what it leaves out, the six invariants and
+  the findings (issues #40 to #46).
 - [`driver-xml-surface.md`](driver-xml-surface.md) (contract, 2026-12-05,
   #2): the `driver.xml` text of v1's properties, actions, commands,
   conditionals and events, generated from the Lua tables, with each
