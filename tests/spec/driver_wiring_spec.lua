@@ -581,4 +581,84 @@ describe("the v1 driver's wiring", function()
 			assert.equal(1, cancels)
 		end)
 	end)
+
+	-- What tvsim (#38, docs/tvsim-model.md) found where vz.power meets
+	-- vz.address and the update path, end to end through driver.lua (the
+	-- power-only halves are in tests/spec/vz_power_spec.lua). No GPU here:
+	-- each is one timeline the GPU's Monte Carlo found.
+	describe("the tvsim findings", function()
+		local function fired_since(c4, from, id)
+			return count({ unpack(c4.events_fired, from + 1) }, id)
+		end
+
+		it("waits for the identity check before taking a resumed ON's no_host for silence: no Wake-on-LAN (#40)",
+			function()
+				local env, c4, tv = start({ ["TV Address"] = TV_IP }, { paired = true, no_init = true,
+					tv = { power = 1 } })
+				local wol = {}
+				c4.SendWOL = function(_, mac) wol[#wol + 1] = mac end
+				-- an update 1 s into an ON whose POWER_ON went out: the TV boots
+				c4.persist["vz.power.intent"] = { v = 1, kind = "on", reason = "proxy", received = c4.now_ms - 1000,
+					deadline = c4.now_ms + 19000, keys = 1, key_at = c4.now_ms - 920, wol = false, woke = true }
+				env.OnDriverInit("DIT_UPDATING")
+				env.OnDriverLateInit("DIT_UPDATING")
+				tv.run(5000)
+				assert.same({}, wol, "no Wake-on-LAN to a TV whose address was only not verified yet")
+				assert.equal("On", env.Properties["Power State"])
+				assert.matches("^Turned on in %d+ s$", env.Properties["Last Action"])
+				assert.equal(1, count(notified(c4), "ON"))
+				env.OnDriverDestroyed("DIT_UPDATING")
+			end)
+
+		it("sends POWER_OFF to an Eco TV its remote turned on while vz.address still withholds it (#43)", function()
+			local env, _, tv = start({ ["TV Address"] = TV_IP }, { paired = true,
+				tv = { power_mode_menu = "Eco Mode" } })
+			tv.run(3000)
+			assert.equal("On", env.Properties["Power State"])
+			tv.power, tv.silent = 0, true -- off by its remote, in Eco: silent
+			tv.run(30000)
+			assert.equal("Standby", env.Properties["Power State"])
+			tv.power, tv.silent = 1, false -- on by its remote: vz.address re-checks once a minute
+			tv.run(5000)
+			assert.equal("Standby", env.Properties["Power State"], "not seen yet")
+			env.ReceivedFromProxy(PROXY, "OFF", {})
+			tv.run(5000)
+			assert.same({ "11,0" }, tv.keys, "the OFF reached the TV")
+			assert.equal(0, tv.power)
+			assert.matches("^Turned off in %d+ s$", env.Properties["Last Action"])
+			assert.equal("Standby", env.Properties["Power State"])
+			env.OnDriverDestroyed("DIT_UPDATING")
+		end)
+
+		it("resumes an OFF an update cut short in the shutdown: no ON, no shutdown mute, no outside event (#41)",
+			function()
+				local env, c4, tv = start({ ["TV Address"] = TV_IP }, { paired = true,
+					tv = { power_mode_menu = "Eco Mode", eco_off = true } })
+				tv.run(3000)
+				local mark, events = #c4.proxy_messages(PROXY), #c4.events_fired
+				env.ReceivedFromProxy(PROXY, "OFF", {})
+				tv.run(300)
+				assert.same({ "11,0" }, tv.keys)
+				assert.equal("On", tv.mute, "the TV mutes itself as it shuts down")
+				env.OnDriverLateInit("DIT_UPDATING") -- an update in place, 0.3 s into the shutdown
+				assert.equal("Power-off resumed after the update", env.Properties["Last Action"])
+				tv.run(30000)
+				assert.same({ "11,0" }, tv.keys, "no second key")
+				local told = notified(c4, mark)
+				assert.equal(0, count(told, "ON"), "the TV shutting down is no outside ON")
+				local mute -- what the proxy holds last (a proxy check may nudge the opposite first)
+				for i, m in ipairs(c4.proxy_messages(PROXY)) do
+					if i > mark and m[1] == "MUTE_CHANGED" then
+						mute = m[2].MUTE
+					end
+				end
+				assert.is_not.equal("True", mute, "the shutdown mute is not told")
+				assert.equal("OFF", told[#told])
+				assert.equal(1, fired_since(c4, events, EVENT.powered_off))
+				assert.equal(0, fired_since(c4, events, EVENT.turned_off_outside))
+				assert.equal(0, fired_since(c4, events, EVENT.mute_changed))
+				assert.equal("Standby", env.Properties["Power State"])
+				env.OnDriverDestroyed("DIT_UPDATING")
+			end)
+	end)
 end)

@@ -142,13 +142,22 @@ tvproxy.DEFAULT_OUTPUT = 4000      -- the first audio output (D13; TVEV _0-HEADE
 -- proxy documents no ids). After an in-place driver update Director re-adds
 -- them at 0 while the proxy keeps the level it last took, and it drops a
 -- note equal to that level, so the variable stays 0 (#23, hardware). So
--- SYNC_CHECK_MS after the first level and mute notes the driver reads them
--- back [API 36_variable/_5-GetDeviceVariable.md] and, where they differ,
--- sends a step off and then the real value, once per start.
+-- after the first note of each field (level, mute, input) the driver reads
+-- that variable back [API 36_variable/_5-GetDeviceVariable.md] and, where it
+-- differs, sends a step off and then the real value: once per field per
+-- load, each from its own first note, since the mute and the input may be
+-- told long after the level (held through a power-on and its Input Switch
+-- Delay, up to 10 s, #45). A field the proxy already holds right gets
+-- nothing. The wait is SYNC_CHECK_MS while the load is young (the first
+-- poll's notes, a Director still re-adding the variables), and only
+-- SYNC_LATE_MS, time for the proxy to take that one note, for a field first
+-- told after another field's check has run: so a late mute or input is
+-- right within about 15 s of the power-on (docs/tvsim-model.md, I3).
 tvproxy.VAR_VOLUME = 1002
 tvproxy.VAR_MUTE = 1008
 tvproxy.VAR_INPUT = 1003
 tvproxy.SYNC_CHECK_MS = 5000
+tvproxy.SYNC_LATE_MS = 2000
 tvproxy.POWER_EXPECT_MS = 60000    -- D7's 20 s deadline + D15's Power On Delay (30 s max) + margin
 tvproxy.INPUT_EXPECT_MS = 60000    -- a held input waits for the power-on and Input Switch Delay (10 s max)
 tvproxy.PENDING_AUDIO_MS = 60000   -- a level or mute kept for a TV that is starting
@@ -575,7 +584,7 @@ local function emit_input(self, cname, answer)
 	end
 	self._told.input_binding = binding
 	local sent = notify(self, "INPUT_CHANGED", { INPUT = binding })
-	schedule_sync(self)
+	schedule_sync(self, "input")
 	return sent
 end
 
@@ -595,7 +604,7 @@ local function input_note(self, cname, old, outside, answer)
 	end
 	if self._told.power == false then
 		-- Held until the next ON (vz.power may hold it, D15); an OFF drops it.
-		self._held_input = { cname = cname, answer = answer }
+		self._held_input = { cname = cname, answer = answer, at = now(self) }
 		self._log.debug("vizio tvproxy: INPUT_CHANGED for %s held until the ON", cname)
 		return false
 	end
@@ -660,60 +669,82 @@ function Proxy:proxy_values()
 	return level, muted, input
 end
 
--- Once per driver start: SYNC_CHECK_MS after the first level or mute note,
--- compare the proxy's variables with what it was told and tell it again
--- where they differ (#23).
-schedule_sync = function(self)
-	if self._sync_state ~= nil or self._timer == nil or type(self._proxy_var) ~= "function" then
+-- One field of the proxy check: where the proxy's variable differs from
+-- what it was last told, tell it again. The proxy drops a value equal to the
+-- one it last took (hardware, 2026-12-06), so a step off, the opposite or
+-- "no input" goes first and makes the real value a change. True if it told.
+local function mend(self, field)
+	local level, muted, input = self:proxy_values()
+	local told = self._told
+	local out = self._output or tvproxy.DEFAULT_OUTPUT
+	if field == "volume" then
+		if told.volume == nil or level == nil or level == told.volume then
+			return false
+		end
+		loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again, one step off first",
+			tostring(level), tostring(told.volume))
+		local off = told.volume > 0 and told.volume - 1 or 1
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
+		notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
+	elseif field == "mute" then
+		if told.mute == nil or muted == nil or muted == told.mute then
+			return false
+		end
+		loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again, the opposite first",
+			tostring(muted), tostring(told.mute))
+		notify(self, "MUTE_CHANGED", { MUTE = told.mute and "False" or "True", OUTPUT = out })
+		notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
+	elseif field == "input" then
+		if told.input_binding == nil or input == nil or input == told.input_binding then
+			return false
+		end
+		-- "No input" first (0, what an update leaves), then the input: a
+		-- change the proxy takes, and never a wrong input for a room.
+		loud(self)("vizio tvproxy: the proxy holds input %s, told %s: telling it again, none first",
+			tostring(input), tostring(told.input_binding))
+		notify(self, "INPUT_CHANGED", { INPUT = 0 })
+		notify(self, "INPUT_CHANGED", { INPUT = told.input_binding })
+	else
+		return false
+	end
+	return true
+end
+
+local function cancel_timer(t)
+	if t ~= nil then
+		pcall(function() t:Cancel() end)
+	end
+end
+
+-- Once per field per load (#23, #45): after the first note of that field
+-- ("volume", "mute" or "input"), compare the proxy's variable with what it
+-- was told and tell it again where they differ. Each field has its own
+-- check, so a mute or input first told after the level's check (held through
+-- a power-on and its Input Switch Delay) is still checked; it waits
+-- SYNC_CHECK_MS, or SYNC_LATE_MS once another field's check has run (see
+-- VAR_VOLUME). After a nudge, one read SYNC_CHECK_MS after the newest logs
+-- what the proxy holds.
+schedule_sync = function(self, field)
+	local armed = self._sync_armed
+	if armed[field] or self._timer == nil or type(self._proxy_var) ~= "function" then
 		return
 	end
-	self._sync_state = "waiting"
-	self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
-		self._sync_state = "done"
-		self._sync_timer = nil
-		if self._stopped then
+	armed[field] = true
+	local timers = self._sync_timers
+	local wait = self._sync_ran and tvproxy.SYNC_LATE_MS or tvproxy.SYNC_CHECK_MS
+	timers[field] = self._timer.set_timer(wait, function()
+		timers[field] = nil
+		self._sync_ran = true
+		if self._stopped or not mend(self, field) then
 			return
 		end
-		local level, muted, input = self:proxy_values()
-		local told = self._told
-		local out = self._output or tvproxy.DEFAULT_OUTPUT
-		if told.volume ~= nil and level ~= nil and level ~= told.volume then
-			loud(self)("vizio tvproxy: the proxy holds volume %s, told %s: telling it again, one step off first",
-				tostring(level), tostring(told.volume))
-			-- The proxy drops a level equal to the one it last took (hardware,
-			-- 2026-12-06): a step off first makes the real level a change.
-			local off = told.volume > 0 and told.volume - 1 or 1
-			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = off, OUTPUT = out })
-			notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = told.volume, OUTPUT = out })
-		end
-		local again = false
-		if told.volume ~= nil and level ~= nil and level ~= told.volume then
-			again = true
-		end
-		if told.mute ~= nil and muted ~= nil and muted ~= told.mute then
-			loud(self)("vizio tvproxy: the proxy holds mute %s, told %s: telling it again, the opposite first",
-				tostring(muted), tostring(told.mute))
-			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "False" or "True", OUTPUT = out })
-			notify(self, "MUTE_CHANGED", { MUTE = told.mute and "True" or "False", OUTPUT = out })
-			again = true
-		end
-		if told.input_binding ~= nil and input ~= nil and input ~= told.input_binding then
-			-- "No input" first (0, what an update leaves), then the input: a
-			-- change the proxy takes, and never a wrong input for a room.
-			loud(self)("vizio tvproxy: the proxy holds input %s, told %s: telling it again, none first",
-				tostring(input), tostring(told.input_binding))
-			notify(self, "INPUT_CHANGED", { INPUT = 0 })
-			notify(self, "INPUT_CHANGED", { INPUT = told.input_binding })
-			again = true
-		end
-		if again then
-			self._sync_timer = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
-				self._sync_timer = nil
-				local l2, m2, i2 = self:proxy_values()
-				loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s, input %s",
-					tostring(l2), tostring(m2), tostring(i2))
-			end)
-		end
+		cancel_timer(timers.after)
+		timers.after = self._timer.set_timer(tvproxy.SYNC_CHECK_MS, function()
+			timers.after = nil
+			local l2, m2, i2 = self:proxy_values()
+			loud(self)("vizio tvproxy: after telling it again the proxy holds volume %s, mute %s, input %s",
+				tostring(l2), tostring(m2), tostring(i2))
+		end)
 	end)
 end
 
@@ -727,7 +758,7 @@ local function volume_note(self, level, answer)
 	end
 	self._told.volume = level
 	local sent = notify(self, "VOLUME_LEVEL_CHANGED", { LEVEL = level, OUTPUT = self._output or tvproxy.DEFAULT_OUTPUT })
-	schedule_sync(self)
+	schedule_sync(self, "volume")
 	return sent
 end
 
@@ -741,16 +772,32 @@ local function mute_note(self, muted, answer)
 	self._told.mute = muted
 	local sent = notify(self, "MUTE_CHANGED", { MUTE = muted and "True" or "False",
 		OUTPUT = self._output or tvproxy.DEFAULT_OUTPUT })
-	schedule_sync(self)
+	schedule_sync(self, "mute")
 	return sent
 end
 
--- Right after an ON: the INPUT_CHANGED that waited, then the level and the
--- mute kept while the TV was starting.
+-- Whether a SET_INPUT asked after the INPUT_CHANGED `held` was held names
+-- another input (#41): that switch is under way and its answer (or, when it
+-- fails, its read-back) tells the proxy the input, so the held note is stale.
+-- Sent anyway, it would reach the proxy inside the newer command's power
+-- window, just before that command's own input (tvsim I2: Power On Delay
+-- released the first room's ON, and with it the answer to its SET_INPUT,
+-- after a second room had selected the TV on another input).
+local function overtaken(self, held)
+	local a = self._asked
+	return a ~= nil and a.cname ~= held.cname and held.at ~= nil and a.at >= held.at
+		and now(self) - a.at <= tvproxy.INPUT_EXPECT_MS
+end
+
+-- Right after an ON: the INPUT_CHANGED that waited (unless a newer SET_INPUT
+-- overtook it), then the level and the mute kept while the TV was starting.
 flush_on = function(self)
 	local held = self._held_input
 	self._held_input = nil
-	if held then
+	if held and overtaken(self, held) then
+		self._log.debug("vizio tvproxy: the held INPUT_CHANGED for %s is dropped: SET_INPUT %s overtook it",
+			held.cname, tostring(self._asked.binding))
+	elseif held then
 		emit_input(self, held.cname, held.answer)
 	end
 	local pending = self._pending
@@ -1491,10 +1538,10 @@ function Proxy:stop()
 		return
 	end
 	self._stopped = true
-	local t = self._sync_timer
-	self._sync_timer = nil
-	if t ~= nil then
-		pcall(function() t:Cancel() end)
+	local timers = self._sync_timers
+	self._sync_timers = {}
+	for _, t in pairs(timers) do
+		cancel_timer(t)
 	end
 	call(self, "holds:destroy", self._holds, "destroy")
 end
@@ -1529,6 +1576,9 @@ function tvproxy.new(ctx)
 		_proto = ctx.proto or require("vz.proto"),
 		_keys = ctx.keys or require("vz.keys"),
 		_told = {},
+		_sync_armed = {},  -- the proxy check's fields armed in this load (#45)
+		_sync_timers = {}, -- its pending timers: one per field, and "after"
+		_sync_ran = false, -- a field's check has run: later fields wait SYNC_LATE_MS
 		_expect = {},
 		_pending = {},
 		_reading = {},

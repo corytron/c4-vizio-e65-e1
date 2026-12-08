@@ -6,18 +6,23 @@
 --
 --   agree        both pass, or both break the same invariants
 --   REAL BUG     the model's counterexample breaks the real driver too
+--   known limitation  a case that carries `limit` (gpu_toolkit.tvsim's
+--                KNOWN_LIMITS: a real counterexample left as documented,
+--                with its reason) breaks the same invariants on both
 --   MODEL ERROR  the model and the real driver disagree: the model is wrong
 --                (or misses what the real driver does), fix the model
 --
 -- A real bug is known when the fixture given with --known holds a failing
--- case (expect = "fail") for each invariant it breaks.
+-- case (expect = "fail", not a known limitation) for each invariant it
+-- breaks.
 --
 --   lua5.1 tests/helpers/tvsim_run.lua FILE [--trace NAME|N] [--known FIXTURE]
 --          [--write FIXTURE] [--issue N]
 --
 -- --write writes the fixture: every case on which both agree, the passing
--- ones as expect = "pass" and the real bugs as expect = "fail" with the
--- issue number (--issue, default 38) for tests/spec/tvsim_replay_spec.lua.
+-- ones as expect = "pass" and the real bugs and known limitations as
+-- expect = "fail" with the issue number (the case's own, else --issue,
+-- default 38) for tests/spec/tvsim_replay_spec.lua.
 -- Run from the repository root (tools/tvsim.sh does), with LUA_PATH holding
 -- luarocks' tree (dkjson). Exit 0 when every case agrees and every real bug
 -- is known; 1 when a case could not run, a model error, or a new real bug;
@@ -82,7 +87,7 @@ if known_file then
 	local ok, cases = pcall(load_cases, known_file)
 	if ok then
 		for _, c in ipairs(cases) do
-			if c.expect == "fail" then
+			if c.expect == "fail" and not c.limit then
 				for name, v in pairs(c.model or {}) do
 					if v == true then
 						known[name] = true
@@ -149,7 +154,7 @@ local function serialize(v, indent)
 end
 
 local cases, meta = load_cases(file)
-local counts = { total = 0, agree = 0, real = 0, new_real = 0, model = 0, failed = 0 }
+local counts = { total = 0, agree = 0, real = 0, new_real = 0, limits = 0, model = 0, failed = 0 }
 local keep = {}
 for n, case in ipairs(cases) do
 	counts.total = counts.total + 1
@@ -167,6 +172,14 @@ for n, case in ipairs(cases) do
 			counts.agree = counts.agree + 1
 			case.expect = "pass"
 			case.issue = nil
+			case.limit = nil
+			keep[#keep + 1] = case
+		elseif model == real and case.limit then
+			counts.limits = counts.limits + 1
+			verdict = "known limitation (" .. real .. ", #" .. tostring(case.issue) .. ")"
+			case.expect = "fail"
+			case.issue = case.issue or issue
+			case.found = r.first[(real:match("^[^,]+"))]
 			keep[#keep + 1] = case
 		elseif model == real then
 			counts.real = counts.real + 1
@@ -205,8 +218,9 @@ for n, case in ipairs(cases) do
 		end
 	end
 end
-print(string.format("replay: %d cases, %d agree, %d real bugs (%d new), %d model errors, %d could not run",
-	counts.total, counts.agree, counts.real, counts.new_real, counts.model, counts.failed))
+print(string.format("replay: %d cases, %d agree, %d real bugs (%d new), %d known limitations, %d model errors, "
+	.. "%d could not run", counts.total, counts.agree, counts.real, counts.new_real, counts.limits, counts.model,
+	counts.failed))
 
 if write_file then
 	local out = {
@@ -216,7 +230,8 @@ if write_file then
 		"-- counterexamples) that tests/spec/tvsim_replay_spec.lua replays against the",
 		"-- real driver. expect = \"pass\": the real driver keeps every invariant;",
 		"-- expect = \"fail\": a real bug the model found and the real driver",
-		"-- reproduces (pending in the spec until it is fixed; issue names it).",
+		"-- reproduces (pending in the spec until it is fixed; issue names it), or,",
+		"-- with limit, a known limitation and its reason (pending for good).",
 		"-- Regenerate it rather than edit it. (Generated data: a case's name may be a long line.)",
 		"-- luacheck: no max line length",
 		"return " .. serialize({ seed = meta.seed, trials = meta.trials, cases = keep }),

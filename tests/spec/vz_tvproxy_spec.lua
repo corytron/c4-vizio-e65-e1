@@ -149,6 +149,9 @@ local function setup(opts)
 		power = power_obj,
 		send_to_proxy = function(binding, name, params)
 			table.insert(s.sent, { binding = binding, name = name, params = params })
+			if opts.on_send then
+				opts.on_send(name, params)
+			end
 		end,
 		last_action = function(text)
 			table.insert(s.actions, text)
@@ -952,6 +955,56 @@ describe("vz.tvproxy", function()
 			assert.same({ "OFF", "OFF", "ON" }, names(s.sent))
 		end)
 
+		-- tvsim I2 trial 2442 (seed 1, #41): Power On Delay held the first ON's
+		-- proxy ON, and with it the answer to that ON's SET_INPUT; a second
+		-- room's ON and SET_INPUT came before the hold ran out, which then
+		-- released the ON inside the second ON's power window.
+		it("drops a held INPUT_CHANGED that a newer SET_INPUT for another input overtook (#41)", function()
+			local s = setup({ power = false })
+			s.power.held = true
+			s.px:notify_from_poll("input", "hdmi2", nil)
+			s.px:notify_from_poll("power", false, nil)
+			s.px:received("ON", {})
+			s.px:received("SET_INPUT", { INPUT = 1000 })
+			s.clock.advance(5500) -- the TV is on and settled: power switches, its ON still held (Power On Delay)
+			s.poller.st.power = true
+			s.px:switch_input(1000, "power-on")
+			s.clock.advance(2050)
+			s.client.answer(s.client.open("set")[1], confirmed("HDMI-1"))
+			s.px:notify_from_poll("input", "hdmi1", "hdmi2")
+			s.clock.advance(5400)
+			s.sent = {}
+			s.px:received("ON", {}) -- a second room selects the TV on HDMI 3
+			s.px:received("SET_INPUT", { INPUT = 1002 })
+			s.px:answer("power", true) -- the first ON's hold runs out
+			assert.same({ "ON" }, names(s.sent), "no INPUT_CHANGED for HDMI 1: the switch to HDMI 3 under way answers")
+			s.sent = {}
+			s.px:switch_input(1002, "power-on")
+			s.client.answer(s.client.open("set")[1], confirmed("HDMI-3"))
+			assert.same({ { binding = 5001, name = "INPUT_CHANGED", params = { INPUT = 1002 } } }, s.sent)
+		end)
+
+		it("still sends a held INPUT_CHANGED at the ON when no newer SET_INPUT asked for another input (#41)",
+			function()
+				local s = setup({ power = false })
+				s.power.held = true
+				s.px:notify_from_poll("input", "hdmi2", nil)
+				s.px:notify_from_poll("power", false, nil)
+				s.px:received("ON", {})
+				s.px:received("SET_INPUT", { INPUT = 1000 })
+				s.clock.advance(5500)
+				s.poller.st.power = true
+				s.px:switch_input(1000, "power-on")
+				s.clock.advance(2050)
+				s.client.answer(s.client.open("set")[1], confirmed("HDMI-1"))
+				s.clock.advance(5400)
+				s.sent = {}
+				s.px:received("ON", {}) -- a lone ON: nothing else will tell the input
+				s.px:answer("power", true)
+				assert.same({ "ON", "INPUT_CHANGED" }, names(s.sent))
+				assert.same({ INPUT = 1000 }, s.sent[2].params)
+			end)
+
 		it("tells volume and mute changes once each, with the template's names", function()
 			local s = setup()
 			s.px:notify_from_poll("volume", 40, nil)
@@ -1235,6 +1288,151 @@ describe("vz.tvproxy with the real vz.client", function()
 			t.sent = {}
 			t.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
 			assert.same({}, t.sent)
+		end)
+
+		it("checks the mute and the input from their own first notes, after the level's check (#45)", function()
+			local vars = { [1002] = "12", [1008] = "0", [1003] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS) -- the level's check: the proxy agrees
+			s.clock.advance(4000)
+			s.px:notify_from_poll("mute", true, nil)
+			s.clock.advance(1000)
+			s.px:notify_from_poll("input", "hdmi2", nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_LATE_MS - 1001)
+			assert.same({}, s.sent, "a late field waits SYNC_LATE_MS")
+			s.clock.advance(1)
+			assert.same({ "MUTE_CHANGED", "MUTE_CHANGED" }, names(s.sent), "the mute, SYNC_LATE_MS after its note")
+			assert.same({ MUTE = "False", OUTPUT = 4000 }, s.sent[1].params)
+			assert.same({ MUTE = "True", OUTPUT = 4000 }, s.sent[2].params)
+			s.clock.advance(1000)
+			assert.same({ "MUTE_CHANGED", "MUTE_CHANGED", "INPUT_CHANGED", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ INPUT = 0 }, s.sent[3].params)
+			assert.same({ INPUT = 1001 }, s.sent[4].params)
+			-- Each field once per load: later notes arm nothing again.
+			vars[1002], vars[1008], vars[1003] = "0", "0", "0"
+			s.px:notify_from_poll("volume", 13, 12)
+			s.px:notify_from_poll("mute", false, true)
+			s.px:notify_from_poll("input", "hdmi3", "hdmi2")
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS * 3)
+			assert.same({}, s.sent)
+		end)
+
+		it("sends nothing for a late field the proxy already holds right (#45)", function()
+			local vars = { [1002] = "12", [1008] = "1", [1003] = "1002" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS + 4000)
+			s.px:notify_from_poll("mute", true, nil)
+			s.px:notify_from_poll("input", "hdmi3", nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS * 3)
+			assert.same({}, s.sent)
+		end)
+
+		it("cancels a late field's check when stopped (#45)", function()
+			local vars = { [1002] = "12", [1008] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS + 4000)
+			s.px:notify_from_poll("mute", true, nil)
+			s.px:stop()
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS * 3)
+			assert.same({}, s.sent)
+		end)
+
+		-- The proxy as measured on 2026-12-06: it drops a note equal to the value
+		-- it last took, and an in-place update re-adds its variables at 0 while
+		-- it keeps those values (#23). taken: its values before the update.
+		local function updated_proxy(taken)
+			local p = { taken = taken, var = { volume = 0, mute = false, input = 0 } }
+			function p.on_send(name, params)
+				local field, value
+				if name == "VOLUME_LEVEL_CHANGED" then
+					field, value = "volume", tonumber(params.LEVEL)
+				elseif name == "MUTE_CHANGED" then
+					field, value = "mute", params.MUTE == "True"
+				elseif name == "INPUT_CHANGED" then
+					field, value = "input", tonumber(params.INPUT)
+				end
+				if field and p.taken[field] ~= value then
+					p.taken[field] = value
+					p.var[field] = value
+				end
+			end
+			function p.proxy_var(id)
+				if id == 1002 then
+					return tostring(p.var.volume)
+				elseif id == 1008 then
+					return p.var.mute and "1" or "0"
+				elseif id == 1003 then
+					return tostring(p.var.input)
+				end
+			end
+			return p
+		end
+
+		it("bug I3: an update with the TV off, then a room ON with Input Switch Delay 10 s, muted on hdmi2 (#45)",
+			function()
+				local proxy = updated_proxy({ volume = 25, mute = true, input = 1001 })
+				local s = setup({ power = false, proxy_var = proxy.proxy_var, on_send = proxy.on_send })
+				s.power.held = true -- vz.power keeps the SET_INPUT for after the power-on
+				local function at(ms)
+					s.clock.advance(ms - s.clock.now)
+				end
+				at(1080)
+				s.px:notify_from_poll("power", false, nil)
+				at(20000)
+				s.px:received("ON", {})
+				at(20030)
+				s.px:received("SET_INPUT", { INPUT = 1001 })
+				at(23120)
+				s.px:notify_from_poll("power", true, false, false)
+				at(23320)
+				s.px:notify_from_poll("volume", 25, nil) -- dropped; the level's check mends it at 28.32 s
+				-- Input Switch Delay 10 s: the input and the mute are read only after it.
+				at(33160)
+				s.px:notify_from_poll("input", "hdmi2", nil) -- dropped by the proxy (1001 taken)
+				at(34000)
+				s.px:notify_from_poll("mute", true, nil) -- dropped by the proxy (true taken)
+				at(38120) -- 15 s after the TV is on (docs/tvsim-model.md, I3)
+				assert.same({ volume = 25, mute = true, input = 1001 }, proxy.var)
+				at(80000)
+				assert.same({ volume = 25, mute = true, input = 1001 }, proxy.var)
+				assert.same({ volume = 25, mute = true, input = 1001 }, proxy.taken)
+			end)
+
+		it("waits the full SYNC_CHECK_MS for a field told while the load's first check is still pending", function()
+			local vars = { [1002] = "12", [1008] = "0" }
+			local s = setup({ proxy_var = with_vars(vars) })
+			s.px:notify_from_poll("volume", 12, nil)
+			s.clock.advance(4000)
+			s.px:notify_from_poll("mute", true, nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS - 1)
+			assert.same({}, s.sent)
+			s.clock.advance(1)
+			assert.same({ "MUTE_CHANGED", "MUTE_CHANGED" }, names(s.sent))
+		end)
+
+		it("mends every field once after an update with the TV on, all told at once", function()
+			local proxy = updated_proxy({ volume = 25, mute = true, input = 1001 })
+			local s = setup({ proxy_var = proxy.proxy_var, on_send = proxy.on_send })
+			s.px:notify_from_poll("power", true, nil)
+			s.px:notify_from_poll("volume", 25, nil)
+			s.px:notify_from_poll("mute", true, nil)
+			s.px:notify_from_poll("input", "hdmi2", nil)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS)
+			assert.same({ "VOLUME_LEVEL_CHANGED", "VOLUME_LEVEL_CHANGED", "MUTE_CHANGED", "MUTE_CHANGED",
+				"INPUT_CHANGED", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ volume = 25, mute = true, input = 1001 }, proxy.var)
+			s.sent = {}
+			s.clock.advance(tvproxy_mod.SYNC_CHECK_MS * 4)
+			assert.same({}, s.sent, "once per field per load")
 		end)
 	end)
 	describe("the room's volume when it selects the TV (#29)", function()
