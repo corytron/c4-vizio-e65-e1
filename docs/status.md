@@ -8,12 +8,12 @@ page disagree about the present, this page and the code win.
 
 **Version 1.2 "Teen Groot" is released (build 74, 2026-12-08)**: the
 fixes for the races tvsim (#38) found (#40 to #46, #54, #56), and Eco
-power mode declared unsupported (#58). The house still runs 1.1 until the
-Windows session installs 1.2 (`deploy/house.yaml` says v1.2); no 1.2
-check on the TV yet.
+power mode declared unsupported (#58). It runs on the house since
+2026-12-08 and passed the owner's check at the TV that day (comment on
+#45), apart from one stray Control4 OFF seen once in three runs (#64).
 
 **Version 1.1 "Baby Groot" (build 43, 2026-12-06)** ran
-on the house; 1.0 "Groot" (build 37) came the same day. It was researched, specified and built on 2026-12-05
+on the house before it; 1.0 "Groot" (build 37) came the same day. It was researched, specified and built on 2026-12-05
 ([`v1-design.md`](v1-design.md), #2, pull request #6), checked on the
 owner's E65-E1 and an OS 3.4.3 controller on 2026-12-05 and 06 (the results
 are comments on #2 and Discussions #8 and #14), shipped to testers as
@@ -25,7 +25,7 @@ audio inputs (#19), and keeps the proxy's volume right after an update
 
 ## What runs on the house
 
-- **Release 1.1, build 43** (`deploy/house.yaml`), on device "VIZIO
+- **Release 1.2, build 74** (`deploy/house.yaml`), on device "VIZIO
   E65-E1" in the Office room, paired with the TV. Director bound the room's
   video, audio and volume end points to it, and the Office Apple TV is on
   its HDMI 2.
@@ -45,9 +45,8 @@ app launch, each read back; the arrows, OK, Back, Menu, Info, Home and Exit
 ((4,3) on this set) keys; picture mode (per input); blank screen; sleep
 timer; and Restart TV (Reset & Admin > Reboot TV, `service_reset`, fired
 only while the TV names it so). Not offered by the E65-E1: power-on input,
-bass, treble. Still open: the captions key (no captioned source), the Eco
-power-off verdict after its fix, the Composer checklist and the proxy
-checks.
+bass, treble. Still open: the captions key (no captioned source), the Composer
+checklist and the proxy checks. Eco power mode is not supported (#58).
 
 ## What the repository holds
 
@@ -109,8 +108,12 @@ Every open item is a GitHub issue on
 [corytron/c4-vizio-e65-e1](https://github.com/corytron/c4-vizio-e65-e1/issues),
 on project board 6 "VIZIO E65-E1 driver".
 
+- **#64, a stray Control4 OFF:** once in three runs of the 1.2 check, the
+  TV turned off about 2 s after a volume press turned the room on to it
+  (the TV already on from its own remote). The driver only acts on an OFF
+  it receives; waiting for it to happen again with Debug Mode On.
 - **The rest of the hardware checks:** the captions key with a captioned
-  source; one Eco power-off to confirm its fix; the steps of
+  source; the steps of
   [`composer-checklist.md`](composer-checklist.md) through the Windows
   session, with the proxy checks X1 to X5 of
   [`research/02-control4-tv-proxy.md`](research/02-control4-tv-proxy.md)
@@ -120,9 +123,9 @@ on project board 6 "VIZIO E65-E1 driver".
   ([`icons-design.md`](icons-design.md) section 7), and the
   checklist [`c4-av-guidelines.md`](c4-av-guidelines.md) still reads Open
   on rows the hardware rounds settled, to move with their evidence.
-- **#4, code scanning:** one Scorecard alert (SAST) on `main`; the
-  CodeQL findings of 2026-12-06 were fixed (#11, pull request #12) or
-  dismissed with their reasons.
+- **Code scanning:** no open alert on `main` (#4 closed); the CodeQL
+  findings of 2026-12-06 were fixed (#11, pull request #12) or dismissed
+  with their reasons.
 
 ## Decided
 
@@ -141,5 +144,5 @@ on project board 6 "VIZIO E65-E1 driver".
 - The repository is public, with `main` protected by the four required
   checks, and Discussions on.
 - Releases carry a codename per X.Y, in `.github/codenames.json`: 1.0 and
-  its betas are "Groot", with the name's meaning for the release notes in
+  its betas are "Groot", 1.1 "Baby Groot", 1.2 "Teen Groot", with the name's meaning for the release notes in
   `.github/codename-notes.json`.

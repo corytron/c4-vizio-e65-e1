@@ -14,6 +14,10 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+### Changed
+- The README and the security policy name 1.2 "Teen Groot" as the current
+  release; they still said 1.1.
+
 ## 1.2 "Teen Groot", build 74 (2026-12-08)
 
 ### Changed

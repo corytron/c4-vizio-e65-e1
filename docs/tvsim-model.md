@@ -5,7 +5,8 @@ the driver's power sequence, state poll and proxy notifications, run as millions
 timelines at once on the host's shared GPU (`gpu_toolkit.tvsim` in `~/projects/gpu-toolkit`,
 VM-side only), with every counterexample replayed against the real Lua. This page says what the
 model holds, where each rule comes from (file and lines of `src/vizio_e65_e1/` as of build 43 plus
-the #23 and #29 changes on `main`), what it leaves out, and how the invariants are judged. It is
+the #23 and #29 changes; the model has followed every driver change since, through 1.2, build 74,
+so a line number may have moved), what it leaves out, and how the invariants are judged. It is
 a **contract** for the tool and a **record** of what it found (dated below).
 
 ## The three pieces

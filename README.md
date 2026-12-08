@@ -12,7 +12,7 @@
 [Code of conduct](CODE_OF_CONDUCT.md) · [License](LICENSE) and [notice](NOTICE)
 
 > **Released.** The current release is
-> [1.1 "Baby Groot"](https://github.com/corytron/c4-vizio-e65-e1/releases/latest),
+> [1.2 "Teen Groot"](https://github.com/corytron/c4-vizio-e65-e1/releases/latest),
 > checked on the author's E65-E1 and OS 3.4.3 controller, where it runs.
 > The [changelog](CHANGELOG.md) lists every release, and
 > [`docs/status.md`](docs/status.md) says where the project stands.
@@ -108,7 +108,8 @@ offers, but nothing is promised for them. Control4 OS 3.3.0 or newer.
 
 ## Status and compatibility
 
-Released: 1.0 "Groot" and 1.1 "Baby Groot" (2026-12-06), tested against an
+Released: 1.0 "Groot" and 1.1 "Baby Groot" (2026-12-06), 1.2 "Teen Groot"
+(2026-12-08), each tested against an
 imitation of the TV and of Control4 and checked on the author's E65-E1 and
 OS 3.4.3 controller.
 [`docs/status.md`](docs/status.md) is the one-page current state: what the
