@@ -790,8 +790,18 @@ end
 -- after a second room had selected the TV on another input).
 local function overtaken(self, held)
 	local a = self._asked
-	return a ~= nil and a.cname ~= held.cname and held.at ~= nil and a.at >= held.at
-		and now(self) - a.at <= tvproxy.INPUT_EXPECT_MS
+	if a == nil or a.cname == held.cname or held.at == nil or a.at < held.at
+		or now(self) - a.at > tvproxy.INPUT_EXPECT_MS then
+		return false
+	end
+	if a.held then
+		-- a SET_INPUT power kept for a power-on overtakes only while power
+		-- still holds it: a startup guard, a failed or a replaced ON drops
+		-- it, and the held note is then the TV's input (tvsim I3, #54)
+		local ok, st = call(self, "power:state", self._power, "state")
+		return ok and type(st) == "table" and st.held_input == a.binding
+	end
+	return true
 end
 
 -- Right after an ON: the INPUT_CHANGED that waited (unless a newer SET_INPUT
@@ -1021,6 +1031,7 @@ local function set_input(self, name, params)
 		end
 	end
 	if held then
+		self._asked.held = true
 		self._log.debug("vizio tvproxy: SET_INPUT %d (%s) kept by power for after the power-on", binding, cname)
 		return "input"
 	end

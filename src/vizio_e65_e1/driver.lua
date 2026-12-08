@@ -597,6 +597,7 @@ local function build_av()
 		rows = S.rows,
 		programming = S.programming,
 		on_readback = function(field, value)
+			ask("poller", "learned", field, value)
 			ask("programming", "on_change", field, value)
 			ask("rows", "on_change", field, value)
 		end,

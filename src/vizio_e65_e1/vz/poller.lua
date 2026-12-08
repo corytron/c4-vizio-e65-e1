@@ -82,6 +82,8 @@
 --   ctx.settling   function() -> true while a power transition is in flight
 --                  (optional; see "Power transitions")
 --   poller:start(), poller:stop(), poller:kick()
+--   poller:learned(field, value)   input, volume or mute read by another
+--     module (tvproxy's read-back): the last value read, no on_change
 --   poller:state() -> a copy of { power = bool|nil, input = cname|nil,
 --     volume = 0..100|nil, mute = bool|nil, app = {...}|nil,
 --     inputs = {...}|nil, reachable = bool|nil, last_ok_ms }
@@ -645,6 +647,18 @@ function methods:state()
 		out[k] = v
 	end
 	return out
+end
+
+-- What another module read from the TV itself (vz.tvproxy's read-back of a
+-- switch, a level or a mute it set): taken as the last value read, without
+-- on_change (that module told Control4 already), so the next poll compares
+-- with it. Without it a change at the TV back to the value the poll last
+-- saw, right after Control4 switched away from it, was never told (tvsim
+-- I3, #54).
+function methods:learned(field, value)
+	if field == "input" or field == "volume" or field == "mute" then
+		self._state[field] = value
+	end
 end
 
 function methods:running()

@@ -170,7 +170,7 @@ What shapes the timing, from the modules around them:
 |---|---|---|
 | I1 | ON is never notified for a TV that is off | an ON notification while the TV is neither on nor shutting down and has not been for more than FRESH_MS (2 s) |
 | I2 | no mute or input change reported between Control4's OFF and the confirmed off, or between ON and settled | windows: from the moment vz.power's phase leaves idle until it is idle again, and for an OFF until the TV has also finished shutting down; a burst of notes of one kind in one instant (a nudge, then the value) is judged by its last value; violated when that differs from what the proxy took before the window opened. An INPUT_CHANGED naming the binding a SET_INPUT asked for in the last 60 s (`INPUT_EXPECT_MS`) is that command's answer, not a change of the TV's own, and is not judged |
-| I3 | about 15 s after a start or update, the proxy holds the TV's real volume, mute and input | once per load, at the first moment from 15 s after it at which the TV has been on, and the driver has told the proxy ON, for 15 s, with nothing changed at the TV and no Control4 command for 15 s: the proxy's variables must equal the TV's volume, mute and input (cast, which has no binding, is not compared). A TV the driver has not seen yet (an Eco TV switched on by its remote, found within the poll's stated minute) is the poll's detection latency, not a stale proxy |
+| I3 | about 15 s after a start or update, the proxy holds the TV's real volume, mute and input | once per load, at the first moment from 15 s after it at which the TV has been on, and the driver has told the proxy ON, for 15 s, with nothing changed at the TV and no Control4 command received or still under way (a power window open; #54) for 15 s: the proxy's variables must equal the TV's volume, mute and input (cast, which has no binding, is not compared). A TV the driver has not seen yet (an Eco TV switched on by its remote, found within the poll's stated minute) is the poll's detection latency, not a stale proxy |
 | I4 | Power-On Failed fires only when the TV is really off at the deadline | violated when it fires while the TV has been on for FRESH_MS; on for less (a race) is recorded as `i4_race` |
 | I5 | never two power keys within the confirm window | two keys of one kind reaching the TV less than CONFIRM_MS (10 s) apart with no Control4 power command (ON, OFF, SET_INPUT) between them (keys of opposite kinds are by design: an OFF that replaces an ON) |
 | I6 | Wake-on-LAN only after silence, at most once per ON | a burst (packets 1.5 s apart or more start a new one) with no Control4 ON or SET_INPUT since the previous burst; or a burst while the TV answers and no answer was lost in the last 10 s |
@@ -289,6 +289,12 @@ input held for the proxy's next ON (I3). Rerun with the same parameters:
 
 The fixture keeps the first counterexamples as regressions (`fixed #…`) and the remaining
 counterexamples pending under #54, which says what each one is.
+
+Later the same day (#54): Eco is not supported (the I4 and I6 residuals and 6 I1 timelines are
+Eco's); I3 was narrowed to wait 15 s after a power command has finished, not only after it was
+received (a slow ON with Power On Delay and Input Switch Delay is not a stale proxy), and two real
+causes were fixed: a SET_INPUT power dropped (startup guard) no longer overtakes a held input, and
+the poller learns the input tvproxy's read-back found. I3 with no answer lost: 268 to 52.
 
 ### Model errors found and fixed on the way (the replay's discipline)
 
