@@ -14,6 +14,8 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+## 1.2 "Teen Groot", build 74 (2026-12-08)
+
 ### Changed
 - **The TV's Eco power mode is not supported**: use Quick Start. The
   driver still tries Wake-on-LAN for a TV in Eco, but power-on in Eco is a

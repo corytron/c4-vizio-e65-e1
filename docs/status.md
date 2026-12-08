@@ -1,12 +1,18 @@
 <!-- Ported from corytron/c4-appletv-companion@8d4845c docs/status.md -->
 
-# Status of the VIZIO E65-E1 driver (2026-12-06)
+# Status of the VIZIO E65-E1 driver (2026-12-08)
 
 The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
 page disagree about the present, this page and the code win.
 
-**Version 1.1 "Baby Groot" is released (build 43, 2026-12-06)** and runs
+**Version 1.2 "Teen Groot" is released (build 74, 2026-12-08)**: the
+fixes for the races tvsim (#38) found (#40 to #46, #54, #56), and Eco
+power mode declared unsupported (#58). The house still runs 1.1 until the
+Windows session installs 1.2 (`deploy/house.yaml` says v1.2); no 1.2
+check on the TV yet.
+
+**Version 1.1 "Baby Groot" (build 43, 2026-12-06)** ran
 on the house; 1.0 "Groot" (build 37) came the same day. It was researched, specified and built on 2026-12-05
 ([`v1-design.md`](v1-design.md), #2, pull request #6), checked on the
 owner's E65-E1 and an OS 3.4.3 controller on 2026-12-05 and 06 (the results
