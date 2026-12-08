@@ -28,6 +28,11 @@ listed; what a prerelease brought is in the release that follows it.
   succession no longer press POWER_OFF twice (#44).
 - **A failed power-off no longer tells Control4 the TV is on** while it is
   going quiet in Eco mode (#54).
+- **Volume and mute right after a slow power-on** are kept for the TV
+  instead of refused, when the power-on waits for an Eco-mode wake and Power
+  On Delay holds it too (#56).
+- **No extra power key** when quick power commands overlap a key the TV
+  answers late (#56).
 
 ## 1.1 "Baby Groot", build 43 (2026-12-06)
 

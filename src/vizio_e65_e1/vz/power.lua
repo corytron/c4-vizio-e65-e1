@@ -1169,6 +1169,9 @@ end
 
 -- Whether the next key may go (the first, or the one retry CONFIRM_MS later).
 local function may_press(it, now)
+	if it.inflight ~= nil then
+		return false -- a key handed on is still in flight: its answer first (#56)
+	end
 	if it.keys == 0 then
 		return true
 	end
@@ -1306,6 +1309,9 @@ function P:pressed(it, name, r)
 				else
 					cur.keys = cur.keys - 1
 					cur.key_at = cur.keys > 0 and cur.key_at or nil
+					if cur.keys == 0 and not cur.wol_at then
+						cur.woke = nil -- nothing woke the TV (#56)
+					end
 				end
 				self:save(cur)
 			elseif cur.opposite_pending then
