@@ -74,7 +74,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <h3>What it does not do</h3>
 <ul>
 <li><b>No HDMI-CEC.</b> The driver never uses CEC and never changes the TV's CEC setting: Control4 runs the power, the inputs and the sound. A CEC device can still switch the TV; the driver then reports what happened (section 3, "CEC").</li>
-<li><b>No IR.</b> Everything goes over the network. A TV in Eco power mode is switched on by Wake-on-LAN, which the E65-E1 answers; Quick Start is still the better setting (section 3).</li>
+<li><b>No IR.</b> Everything goes over the network. The TV must be in Quick Start power mode: Eco mode is not supported (section 3).</li>
 <li><b>No internet, no VIZIO account, no cloud.</b> The list of apps is built into the driver; nothing is ever fetched.</li>
 <li><b>It never pairs by itself.</b> A PIN appears on the TV only when you click <b>Pair TV</b>. A pairing the TV no longer accepts is reported, never repaired by putting a PIN on the screen in the middle of a film.</li>
 <li><b>Two remote codes are never sent</b>: the one that starts the store demo mode on 2017 sets, and the power toggle. Power goes only by the discrete on and off codes, each right after a fresh read of the TV's power state.</li>
@@ -98,13 +98,14 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 
 <h2 id="tvsetup">3. Setting up the TV: Quick Start, sound and CEC</h2>
 
-<h3 id="quickstart">Power Mode: Quick Start, not Eco</h3>
+<h3 id="quickstart">Power Mode: Quick Start (Eco is not supported)</h3>
 <p>VIZIO TVs have two power modes, set on the TV under <b>Menu</b> &#9656; <b>System</b> &#9656; <b>Power Mode</b> (on 2017 sets; newer sets may call it <b>Quick Start+</b> or put it under <b>System</b> &#9656; <b>Power</b>):</p>
 <table>
 <tr><th>Mode</th><th>What the TV does when off</th><th>What Control4 can do</th></tr>
 <tr><td><b>Eco Mode</b> (the factory setting)</td><td>Leaves the network: standby under half a watt, and nothing on the network answers.</td><td>Switches the TV on by Wake-on-LAN (the E65-E1 woke in about 6 seconds on 2026-12-06; a TV or network that drops the packet cannot be woken), but cannot tell a TV that is off from one that is unplugged, and knows it is off only because it stops answering.</td></tr>
 <tr><td><b>Quick Start</b></td><td>Keeps its network interface up: more power in standby, a faster start, and it switches itself on when something casts to it.</td><td>Switches the TV on and off, and reads its state whether it is on or off.</td></tr>
 </table>
+<p><b>Eco mode is not supported.</b> The driver sends Wake-on-LAN to a TV in Eco as a best effort, but a power-on in Eco mode can be slow, can report Power-On Failed for a TV that is waking, and is not tested or fixed when it misbehaves.</p>
 <p><b>Use Quick Start.</b> Set it on the TV, or, once the TV is paired and on, run the action <b>Use Quick Start Mode</b>: it writes the TV's Power Mode setting with the TV's own "Quick Start" choice and reads it back. The driver never changes the setting by itself, because Quick Start raises the TV's standby power: that is the owner's choice. Once the TV is paired, the <b>Power Mode</b> property shows the setting (<code>Quick Start</code>, or <code>Eco: on by Wake-on-LAN only</code>; the row is hidden on a TV that has no such setting). While the TV does not answer, <b>Status</b> reads <code>No answer (Eco): use Quick Start Mode</code> when the driver last read Eco, or <code>No answer: Eco mode? See Documentation</code> when it could not read the mode. On the E65-E1 the setting is <b>Menu</b> &#9656; <b>System</b> &#9656; <b>Power Mode</b>, and <b>Use Quick Start Mode</b> writes it (verified 2026-12-06).</p>
 
 <h3 id="poweroninput">The input at power-on</h3>
@@ -449,7 +450,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 
 <h2 id="limits">12. Limits</h2>
 <ul>
-<li><b>Eco mode</b>: a TV in Eco mode cannot be switched on over the network, and its silence when off looks like a power cut or a moved TV. This release has no IR fallback.</li>
+<li><b>Eco mode is not supported</b>: a TV in Eco mode cannot be switched on reliably over the network (Wake-on-LAN is a best effort only), and its silence when off looks like a power cut or a moved TV. Use Quick Start. There is no IR fallback.</li>
 <li><b>No push from the TV</b>: the driver learns of changes by reading the TV (section 6), so a change made outside Control4 shows within about 10 seconds while the TV is on and within 30 seconds in standby, not at once.</li>
 <li><b>Blank screen is not shown</b>: the TV reports nothing while the picture is blanked.</li>
 <li><b>Keys are sent, not confirmed</b>: nothing reads what the TV's screen did with a key.</li>

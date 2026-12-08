@@ -48,8 +48,8 @@ Navigators and programming like Control4's own TV drivers:
 - **Power on and off** with discrete commands only, each confirmed by
   reading the TV's power state back; Control4 is told the TV is on only
   once the TV says so. A power-on that has not landed after 20 seconds is
-  not reported as on: `Status` says why and an event fires. Wake-on-LAN,
-  to both of the TV's MAC addresses, when the TV does not answer.
+  not reported as on: `Status` says why and an event fires. Needs the
+  TV's Quick Start power mode (below).
 - **Inputs** HDMI 1 to HDMI 4 and Component, chosen by Control4's routing,
   each switch read back.
 - **Volume and mute** when the TV is the room's audio end point: the level
@@ -81,12 +81,15 @@ Navigators and programming like Control4's own TV drivers:
   with it. The auth token the TV hands out is kept in the controller's
   encrypted storage, never in a property, a log or the project, and is
   sent only to an address that has just answered as the paired TV.
-- **Quick Start, not Eco:** in Eco (the factory setting) the TV leaves the
-  network when off, so nothing can switch it on over the network; in Quick
-  Start it stays reachable. The driver shows the TV's `Power Mode`, says
-  so when Eco blocks a power-on, and offers a one-click `Use Quick Start
-  Mode`; it never changes the setting by itself, because Quick Start
-  raises the TV's standby power.
+- **Quick Start is required; Eco mode is not supported:** in Eco (the
+  factory setting) the TV leaves the network when off, so it cannot be
+  switched on reliably over the network; in Quick Start it stays
+  reachable. The driver still sends Wake-on-LAN to a TV in Eco as a best
+  effort, but power-on in Eco is not tested or fixed when it misbehaves
+  (#54). The driver shows the TV's `Power Mode`, says so when Eco blocks a
+  power-on, and offers a one-click `Use Quick Start Mode`; it never changes
+  the setting by itself, because Quick Start raises the TV's standby
+  power.
 - **Sound:** optical works without CEC; HDMI ARC is the TV's own setting
   and needs its CEC to allow ARC. The driver declares both outputs and
   relies on neither.
@@ -124,8 +127,8 @@ testing on hardware may still change it:
   3.3.0. The author's controller runs OS 3.4.3; OS 4.x is not yet tested.
 - A VIZIO E65-E1 on the controller's network segment (across a router
   only with a typed address, without following or Wake-on-LAN), on
-  Ethernet (best) or Wi-Fi, best set to the **Quick Start** power mode (in
-  Eco mode it is woken by Wake-on-LAN).
+  Ethernet (best) or Wi-Fi, set to the **Quick Start** power mode (Eco
+  mode is not supported).
 - No internet access and no VIZIO account.
 
 ### Limits
