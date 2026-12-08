@@ -1563,5 +1563,43 @@ describe("vz.power", function()
 			assert.matches("^Turned off in %d+ s$", last(h.actions))
 			assert_fresh_keys(h)
 		end)
+
+		-- #56 (m4): the first key's answer held past CONFIRM_MS, then not taken
+		local function held_key_chain(kind)
+			local h = sim()
+			h.tv.power = kind == "on" and 0 or 1
+			h.tv.takes_keys = false
+			h.power:start("DIT_ADDING")
+			h.observe(kind == "on" and false or true)
+			h.run(5000)
+			local held
+			local keys = h.client.keys
+			h.client.keys = function(c, list, done)
+				if not held then
+					h.keys[#h.keys + 1] = { name = list[1], at = h.now }
+					held = done
+					return true
+				end
+				return keys(c, list, done)
+			end
+			local first, other = h.power[kind], h.power[kind == "on" and "off" or "on"]
+			first(h.power, "proxy")
+			h.run(500)
+			other(h.power, "proxy") -- replaced while its key is held
+			h.run(500)
+			first(h.power, "proxy") -- and the first kind again: it inherits the key in flight
+			h.run(power_mod.CONFIRM_MS + 2000)
+			assert.equal(1, #h.keys, "no retry while the handed-on key is in flight")
+			return h, function()
+				held({ ok = false, kind = "refused" }) -- the late answer: not taken
+			end
+		end
+
+		it("presses no retry while a handed-on key is in flight, and at most MAX_KEYS (#56)", function()
+			local h, answer = held_key_chain("off")
+			answer()
+			h.run(power_mod.OFF_DEADLINE_MS)
+			assert.is_true(#h.keys <= power_mod.MAX_KEYS)
+		end)
 	end)
 end)
