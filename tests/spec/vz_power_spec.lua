@@ -1601,5 +1601,44 @@ describe("vz.power", function()
 			h.run(power_mod.OFF_DEADLINE_MS)
 			assert.is_true(#h.keys <= power_mod.MAX_KEYS)
 		end)
+
+		-- #56 m2: a failed OFF on a TV that still answers (without a power
+		-- state) is a TV still on: Control4 hears ON again (T23)
+		it("a failed OFF on a TV that answers without a power state tells ON again (#56)", function()
+			local store = {}
+			local a = sim({ store = store })
+			a.power:start("DIT_ADDING")
+			a.observe(true)
+			a.power:off("proxy")
+			a.run(0)
+			a.power:stop() -- an update while the OFF runs
+
+			local b = sim({ store = store })
+			b.now = T0 + 700
+			b.tv.takes_keys = false -- the TV stays on
+			b.power:start("DIT_UPDATING")
+			b.observe(true) -- on, not announced while the resumed OFF waits
+			b.tv.read_answer = { ok = false, kind = "failure", code = 500 }
+			b.run(power_mod.OFF_DEADLINE_MS + 1000)
+			assert.equal("idle", b.power:state().phase)
+			assert.same({ "ON" }, note_names(b), "Control4 hears the TV is still on")
+		end)
+
+		it("a failed OFF on silence tells nothing: the poll settles it", function()
+			local h = sim()
+			h.tv.takes_keys = false
+			h.power:start("DIT_ADDING")
+			h.observe(true)
+			h.run(5000)
+			h.power:off("proxy")
+			h.run(1000)
+			local before = #h.notes
+			h.tv.silent = true
+			h.run(power_mod.OFF_DEADLINE_MS + 1000)
+			assert.equal("idle", h.power:state().phase)
+			for i = before + 1, #h.notes do
+				assert.are_not.equal("ON", h.notes[i].name)
+			end
+		end)
 	end)
 end)
