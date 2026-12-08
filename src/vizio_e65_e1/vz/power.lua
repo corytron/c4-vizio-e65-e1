@@ -822,6 +822,9 @@ function P:catch_up(it)
 	if self._truth ~= self._seen then
 		return self:announce(self._truth, it ~= nil and it.mute == self._truth)
 	end
+	-- the command resumed at start has ended without a change: its record
+	-- must not decide a later change's events (an outside OFF, #41)
+	self._resolve = nil
 	self:tell(self._truth and "ON" or "OFF")
 end
 

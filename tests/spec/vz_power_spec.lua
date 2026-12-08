@@ -1497,6 +1497,30 @@ describe("vz.power", function()
 			assert.is_nil(store[power_mod.PERSIST.INTENT])
 		end)
 
+		-- review of #55: a resumed OFF that failed left the start's record, so
+		-- a later power-off by the TV's remote was taken as that OFF's doing
+		it("a resumed OFF that fails does not hide a later outside OFF (#41)", function()
+			local store = {}
+			local a = sim({ store = store })
+			a.power:start("DIT_ADDING")
+			a.observe(true)
+			a.power:off("proxy")
+			a.run(0)
+			a.power:stop()
+
+			local b = sim({ store = store, fire_outside = true })
+			b.now = T0 + 700
+			b.tv.takes_keys = false -- the TV stays on
+			b.power:start("DIT_UPDATING")
+			b.observe(true)
+			b.run(power_mod.OFF_DEADLINE_MS + 1000)
+			assert.equal("idle", b.power:state().phase)
+			b.events = {}
+			b.tv.power = 0
+			b.observe(false) -- the poll finds it turned off by its remote
+			assert.same({ "Powered Off", "Turned Off Outside Control4" }, b.events)
+		end)
+
 		it("drops a pending OFF after a Director start or past its deadline (#41)", function()
 			for _, case in ipairs({ { "DIT_STARTUP", 1000, "Power-off dropped: Director restarted" },
 				{ "DIT_UPDATING", power_mod.OFF_DEADLINE_MS + 1000, "Power-off expired during the update" } }) do
