@@ -3,7 +3,6 @@
 # Control4 VIZIO E65-E1 driver
 
 [![CI](https://github.com/corytron/c4-vizio-e65-e1/actions/workflows/ci.yml/badge.svg)](https://github.com/corytron/c4-vizio-e65-e1/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/corytron/c4-vizio-e65-e1/badge)](https://scorecard.dev/viewer/?uri=github.com/corytron/c4-vizio-e65-e1)
 [![Changelog](https://img.shields.io/badge/changelog-CHANGELOG.md-blue)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/corytron/c4-vizio-e65-e1)](LICENSE)
 
@@ -322,7 +321,7 @@ tools/                  fakevizio.py and fakevizio/ (a fake VIZIO TV for the spe
                         tools in tests/; the Windows session's Composer automation (composer/)
 deploy/                 house.yaml: the desired state of the author's house
 docs/                   status, contracts, edge cases, research, process notes (see docs/README.md)
-.github/                the workflows (CI, Release, drift, labels, Scorecard, code scanning triage,
+.github/                the workflows (CI, Release, labels, code scanning triage,
                         Dependabot auto-merge), the labels, the release-note templates, the release
                         names and their meanings, Dependabot's settings, the issue and pull request
                         templates, CODEOWNERS
