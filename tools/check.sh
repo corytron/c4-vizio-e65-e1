@@ -67,8 +67,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
+# A non-interactive shell does not read ~/.bashrc, where luarocks' per-user
+# path is set: without it lua5.1 does not find dkjson (the e2e helpers).
+if [[ -z "${LUA_PATH:-}" ]] && command -v luarocks >/dev/null 2>&1; then
+	eval "$(luarocks path --bin)"
+fi
 
-ALL_CHECKS=(lua-lint lua-test lua-limits e2e shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs)
+ALL_CHECKS=(lua-lint lua-test lua-limits e2e gpu shell python-lint python-test xml powershell workflows secrets house changelog links doc-tabs)
 
 usage() {
 	echo "usage: tools/check.sh [--strict] [--only <name>...]" >&2
@@ -80,6 +85,7 @@ usage() {
 tools_for() {
 	case "$1" in
 		e2e) echo curl lua5.1 python3 openssl ;;
+		gpu) echo nvidia-smi lua5.1 ;;
 		lua-lint) echo luacheck python3 ;;
 		lua-test) echo busted python3 ;;
 		lua-limits) echo luac5.1 python3 ;;
@@ -265,6 +271,19 @@ check_links() {
 
 check_e2e() {
 	run tools/e2e_tv.sh
+}
+
+# The GPU tools of docs/gpu-tools-design.md (#36, #37, #38), on a host with
+# the shared GPU and ~/projects/gpu-toolkit only: each script prints skip and
+# succeeds without the toolkit. Never in CI (CI names its checks).
+check_gpu() {
+	local rc=0 script
+	for script in tools/hmac_vectors.sh tools/fuzz_parsers.sh tools/tvsim.sh; do
+		if [[ -x "$script" ]]; then
+			run "$script" || rc=1
+		fi
+	done
+	return "$rc"
 }
 
 check_doc_tabs() {
