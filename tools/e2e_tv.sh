@@ -49,6 +49,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# luarocks' per-user path (dkjson) is set only in interactive shells.
+if [[ -z "${LUA_PATH:-}" ]] && command -v luarocks >/dev/null 2>&1; then
+	eval "$(luarocks path --bin)"
+fi
 
 # The fake's mDNS A record: the placeholder TV address, which real_net routes to the fake.
 TV_LABEL="10.0.2.160"

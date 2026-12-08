@@ -57,8 +57,8 @@ modules (`vz/tvproxy.lua`, `vz/power.lua`, `vz/address.lua` and the others
 of the second build wave) cite the rows each meets.
 
 - [`v1-design.md`](v1-design.md) (contract, 2026-12-05, #2): version 1 as
-  built. The 21 decisions D1 to D21 made while the owner was away (issue
-  #7 asks him to confirm or reverse them), the frame of `driver.xml` (the
+  built. The 21 decisions D1 to D21 made while the owner was away, signed
+  off by him on 2026-12-06 (#7), the frame of `driver.xml` (the
   `tv` proxy, its connections and capabilities, minimum OS 3.3.0), the
   properties, actions, events, variables, conditionals and commands, how
   the proxy's commands and notifications behave, the second build wave's
@@ -75,6 +75,12 @@ of the second build wave) cite the rows each meets.
   `vz.discovery`, `vz.identity`) and of the fake TV,
   `tools/fakevizio.py`; section 4 names the rows of the AV checklist the
   first wave meets.
+- [`gpu-tools-design.md`](gpu-tools-design.md) (contract, 2026-12-08, #36,
+  #37, #38): the tests that use the shared GPU of the development host
+  through `~/projects/gpu-toolkit`: SHA-256 and HMAC vectors for the dev
+  loop's pure-Lua hashes, fuzz inputs for the mDNS and TV-reply parsers,
+  and a Monte Carlo of the power, poll and proxy logic. Never a driver or
+  CI dependency; `tools/check.sh`'s `gpu` check runs them on that host.
 - [`driver-xml-surface.md`](driver-xml-surface.md) (contract, 2026-12-05,
   #2): the `driver.xml` text of v1's properties, actions, commands,
   conditionals and events, generated from the Lua tables, with each
