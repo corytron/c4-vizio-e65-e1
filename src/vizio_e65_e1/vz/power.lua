@@ -1469,6 +1469,13 @@ function P:fail(it, reason)
 		self:fire(EV.ON_FAILED)
 	else
 		self:outcome(it, "failed", reason)
+		-- an OFF that failed without a fresh On read (the TV answered failure
+		-- or went silent: an Eco shutdown, a remote's power off) leaves the
+		-- proxy as it is: the On truth is stale, and the poll settles it
+		local l = self._last
+		if self._truth == true and l ~= nil and l.on ~= true then
+			return
+		end
 	end
 	self:catch_up(it)
 end

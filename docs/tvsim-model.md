@@ -272,6 +272,24 @@ command or a person at the TV in most of them), so these are rates per busy scri
 The replay of what that run kept: 41 cases (10 hand-written, 18 passing trials that exercise each
 invariant, 13 counterexamples), 24 agree that every invariant holds, 17 real bugs, 0 disagreements.
 
+### After the fixes (2026-12-08)
+
+Fixed in the pull request for #40 to #46, with two more found while checking it: a failed OFF told
+the proxy ON from a stale On read (I1, 40 trials, caused by the #41 fix), and an OFF dropped an
+input held for the proxy's next ON (I3). Rerun with the same parameters:
+
+| | before | after | after, no answer lost |
+|---|---|---|---|
+| I1 | 0 | 0 | 0 |
+| I2 | 2,256 | 957 | 865 |
+| I3 | 33,419 | 1,284 | 268 |
+| I4 | 1,122 | 862 | 25 |
+| I5 | 1 | 0 | 0 |
+| I6 | 53,143 | 2,080 | 1,909 |
+
+The fixture keeps the first counterexamples as regressions (`fixed #…`) and the remaining
+counterexamples pending under #54, which says what each one is.
+
 ### Model errors found and fixed on the way (the replay's discipline)
 
 - The menu catalogue was counted as 24 reads; the real probe makes 21 (three of the reads counted

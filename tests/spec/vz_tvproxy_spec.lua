@@ -946,13 +946,16 @@ describe("vz.tvproxy", function()
 			assert.same({ INPUT = 1002 }, s.sent[3].params)
 		end)
 
-		it("drops a held INPUT_CHANGED at the next OFF", function()
+		-- tvsim I3 (#54): a held ON cancelled by the TV going off dropped the
+		-- held input, and the poll, which notes only a change, never told it
+		it("keeps a held INPUT_CHANGED through an OFF for the next ON", function()
 			local s = setup()
 			s.px:notify_from_poll("power", false, nil)
 			s.px:notify_from_poll("input", "hdmi3", "hdmi1")
 			s.px:answer("power", false)
 			s.px:notify_from_poll("power", true, false)
-			assert.same({ "OFF", "OFF", "ON" }, names(s.sent))
+			assert.same({ "OFF", "OFF", "ON", "INPUT_CHANGED" }, names(s.sent))
+			assert.same({ INPUT = 1002 }, s.sent[4].params)
 		end)
 
 		-- tvsim I2 trial 2442 (seed 1, #41): Power On Delay held the first ON's

@@ -78,7 +78,7 @@
 -- the video id; inputs with no binding (cast, usb, ...) get none (ET I7).
 -- While the proxy was last told OFF, an INPUT_CHANGED waits and goes right
 -- after the next ON (vz.power may hold the ON for its Power On Delay, D15);
--- an OFF drops it. Unknown power (nil) sends nothing: never Off without
+-- an OFF keeps it for that ON. Unknown power (nil) sends nothing: never Off without
 -- evidence (ET P14).
 --
 -- Outside changes (T18, ET I6, EC4 R16): a power or input change that no
@@ -603,7 +603,7 @@ local function input_note(self, cname, old, outside, answer)
 		fire(self, tvproxy.EVENTS.input)
 	end
 	if self._told.power == false then
-		-- Held until the next ON (vz.power may hold it, D15); an OFF drops it.
+		-- Held until the next ON (vz.power may hold it, D15), through an OFF.
 		self._held_input = { cname = cname, answer = answer, at = now(self) }
 		self._log.debug("vizio tvproxy: INPUT_CHANGED for %s held until the ON", cname)
 		return false
@@ -636,7 +636,10 @@ local function power_note(self, on, old, outside, answer)
 	if on then
 		flush_on(self)
 	else
-		self._held_input = nil
+		-- the held INPUT_CHANGED stays for the next ON: the TV keeps its
+		-- input through standby, and the poll notes only a change, so an
+		-- input dropped here (a held ON cancelled, the TV off) would never
+		-- reach the proxy (tvsim I3)
 		self._pending = {}
 		self._pulse_net = 0
 		call(self, "holds:stop_all", self._holds, "stop_all", "off")
