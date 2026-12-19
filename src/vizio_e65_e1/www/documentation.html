@@ -316,7 +316,7 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 13px; backgro
 <tr><td><b>Inputs</b></td><td>For each input, the device connected to it and the TV's own name, for example <code>HDMI 1: Apple TV (TV: BLU-RAY); HDMI 2: &hellip;</code>.</td></tr>
 <tr><td><b>Input Switch Delay (s)</b> (editable)</td><td>0 to 10, default 2 (section 6, "Power on").</td></tr>
 <tr><td><b>Power On Delay (s)</b> (editable)</td><td>0 to 30, default 0 (section 6, "Power on").</td></tr>
-<tr><td><b>Debug Mode</b> (editable)</td><td><code>Off</code> (default) or <code>On</code>. On, the driver writes its debug lines to the device's Lua output; it turns itself Off after 4 hours. The debug lines never hold the key, the PIN or a whole serial number.</td></tr>
+<tr><td><b>Debug Mode</b> (editable)</td><td><code>Off</code> (default), <code>On</code> or <code>On for 30 days</code>. On, the driver writes its debug lines to the device's Lua output; it turns itself Off after 4 hours, or after 30 days for <code>On for 30 days</code> (to catch a rare problem; a Director restart keeps the time left). The debug lines never hold the key, the PIN or a whole serial number.</td></tr>
 </table>
 <p>A development build also shows a <b>Dev Server</b> row, for the developer's test setup; release builds do not have it.</p>
 

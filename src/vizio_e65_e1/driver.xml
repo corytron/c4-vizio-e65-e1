@@ -221,9 +221,10 @@
 				<items>
 					<item>Off</item>
 					<item>On</item>
+					<item>On for 30 days</item>
 				</items>
 				<default>Off</default>
-				<tooltip>On logs everything to the Lua log; it turns itself Off after 4 hours</tooltip>
+				<tooltip>On logs everything to the Lua log; it turns itself Off after 4 hours, or after 30 days</tooltip>
 			</property>
 			<!-- DEV-ONLY BEGIN: tools/build.sh strips this block from release
 				 builds (docs/dev-loop.md); development builds keep it. -->

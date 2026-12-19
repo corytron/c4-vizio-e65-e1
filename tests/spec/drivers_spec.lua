@@ -198,7 +198,7 @@ describe("every driver (src/*/driver.xml)", function()
 			it("declares Driver Version and Debug Mode, which every install reads back", function()
 				local props = properties(xml)
 				assert.same({ type = "STRING", default = "", readonly = "true" }, props["Driver Version"])
-				assert.same({ type = "LIST", default = "Off", readonly = "false", items = { "Off", "On" } },
+				assert.same({ type = "LIST", default = "Off", readonly = "false", items = { "Off", "On", "On for 30 days" } },
 					props["Debug Mode"])
 			end)
 

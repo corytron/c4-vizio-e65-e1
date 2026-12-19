@@ -54,12 +54,13 @@ local function setup(opts)
 	local c4, env = fake.install_c4()
 	local log = recording_log()
 	local persist = opts.persist or memory_persist()
-	local epoch = { now = 1800000000 }
+	local epoch = { now = 1800000000, base_ms = c4.now_ms }
 	local ctx = {
 		c4 = c4,
 		log = log,
 		persist = persist,
-		epoch = function() return epoch.now end,
+		-- the wall clock moves with the fake controller's (c4.advance)
+		epoch = function() return epoch.now + math.floor((c4.now_ms - epoch.base_ms) / 1000) end,
 		proxy_id = opts.proxy_id or function() return PROXY end,
 		address = opts.address,
 		client = opts.client,
@@ -518,7 +519,7 @@ describe("vz.rows", function()
 			local rows, c4, env, log, persist, epoch = setup()
 			rows:debug_mode("On")
 			assert.is_true(log.debug_on)
-			assert.are.equal(epoch.now + 4 * 3600, persist.values[rows_mod.DEBUG_KEY])
+			assert.are.equal(epoch.now + 4 * 3600, persist.values[rows_mod.DEBUG_KEY].at)
 			c4.advance(4 * 3600 * 1000 - 1)
 			assert.is_true(log.debug_on)
 			c4.advance(1)
@@ -548,7 +549,39 @@ describe("vz.rows", function()
 			persist.values[rows_mod.DEBUG_KEY] = epoch.now + 999999
 			rows:debug_mode("On")
 			assert.is_true(log.debug_on)
-			assert.are.equal(epoch.now + 4 * 3600, persist.values[rows_mod.DEBUG_KEY])
+			assert.are.equal(epoch.now + 4 * 3600, persist.values[rows_mod.DEBUG_KEY].at)
+		end)
+
+		it("On for 30 days lasts 30 days, in timer steps of at most 6 hours", function()
+			local rows, c4, env, log, persist, epoch = setup()
+			rows:debug_mode("On for 30 days")
+			assert.is_true(log.debug_on)
+			assert.are.same({ at = epoch.now + 30 * 86400, mode = "On for 30 days" },
+				persist.values[rows_mod.DEBUG_KEY])
+			for _ = 1, 30 * 4 - 1 do
+				c4.advance(6 * 3600 * 1000)
+			end
+			c4.advance(6 * 3600 * 1000 - 1)
+			assert.is_true(log.debug_on)
+			c4.advance(1)
+			assert.is_false(log.debug_on)
+			assert.are.equal("Off", env.Properties["Debug Mode"])
+			assert.is_nil(persist.values[rows_mod.DEBUG_KEY])
+			assert.are.equal("Debug Mode turned itself Off after 30 d", rows:get("Last Action"))
+		end)
+
+		it("keeps a 30-day window across a restart, and starts afresh on a change of value", function()
+			local persist = memory_persist()
+			local rows, c4, _, log, _, epoch = setup({ persist = persist })
+			persist.values[rows_mod.DEBUG_KEY] = { at = epoch.now + 10 * 86400, mode = "On for 30 days" }
+			rows:debug_mode("On for 30 days")
+			assert.are.equal(epoch.now + 10 * 86400, persist.values[rows_mod.DEBUG_KEY].at)
+			rows:debug_mode("On")
+			assert.are.same({ at = epoch.now + 4 * 3600, mode = "On" }, persist.values[rows_mod.DEBUG_KEY])
+			rows:debug_mode("On for 30 days")
+			assert.are.equal(epoch.now + 30 * 86400, persist.values[rows_mod.DEBUG_KEY].at)
+			c4.advance(20 * 86400 * 1000)
+			assert.is_true(log.debug_on)
 		end)
 
 		it("clears the deadline and the timer when set Off", function()
