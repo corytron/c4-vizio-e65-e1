@@ -14,6 +14,11 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+### Added
+- **Debug Mode `On for 30 days`**: debug logging that turns itself Off after
+  30 days instead of 4 hours, to catch a problem that happens rarely. A
+  Director restart keeps the time that was left.
+
 ### Changed
 - The README and the security policy name 1.2 "Teen Groot" as the current
   release; they still said 1.1.

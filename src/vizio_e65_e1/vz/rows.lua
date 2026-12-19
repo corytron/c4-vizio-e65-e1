@@ -31,8 +31,12 @@
 --   - Peer text (the TV's labels, model, firmware; device names) passes
 --     vz.identity.clean before it reaches a row.
 --   - Debug Mode (T55): On logs everything; it turns itself Off DEBUG_HOURS
---     (4) after it was turned On, its deadline persisted under DEBUG_KEY
---     (epoch seconds) so a Director restart keeps the time that was left
+--     (4) after it was turned On, or DEBUG_LONG_DAYS (30) for "On for 30
+--     days" (owner, 2026-12-19: a month of logging on the house to catch rare
+--     events such as #64). Its deadline is persisted under DEBUG_KEY (epoch
+--     seconds, with the value it belongs to) so a Director restart keeps the
+--     time that was left; the timer is armed in steps of at most
+--     DEBUG_STEP_MS, since 30 days of milliseconds pass 2^31
 --     (EC4 T1 lists the Debug Mode deadline among what is persisted). The
 --     driver's own UpdateProperty does not call OnPropertyChanged [API
 --     24_properties/_3-OnPropertyChanged.md, T58], so the Off is applied here
@@ -116,6 +120,9 @@ rows.MAX = 40
 rows.OTHER_MAX = 255                         -- rows of other owners: a sanity cap only
 rows.INPUTS_REFRESH_MS = 15 * 60 * 1000
 rows.DEBUG_HOURS = 4
+rows.DEBUG_LONG = "On for 30 days"
+rows.DEBUG_LONG_DAYS = 30
+rows.DEBUG_STEP_MS = 6 * 3600 * 1000
 rows.DEBUG_KEY = "vz.debug_until"
 rows.PROXY_BINDING = 5001
 rows.ELLIPSIS = "\226\128\166"
@@ -727,16 +734,41 @@ local function cancel(handle)
 	end
 end
 
-local function debug_off(self)
+local function debug_span(value)
+	if value == rows.DEBUG_LONG then
+		return rows.DEBUG_LONG_DAYS * 86400, string.format("%d d", rows.DEBUG_LONG_DAYS) -- 40 characters at most
+	end
+	return rows.DEBUG_HOURS * 3600, string.format("%d h", rows.DEBUG_HOURS)
+end
+
+local function debug_off(self, label)
 	self._debug_timer = nil
 	pcall(self._log.set_debug, false)
 	c4_call(self, "UpdateProperty", "Debug Mode", "Off")
 	pcall(self._persist.delete, rows.DEBUG_KEY)
-	self:last_action(string.format("Debug Mode turned itself Off after %d h", rows.DEBUG_HOURS))
+	self:last_action(string.format("Debug Mode turned itself Off after %s", label))
+end
+
+-- Arms the next step towards the deadline: at most DEBUG_STEP_MS at a time.
+local function debug_arm(self, deadline, label)
+	local left = deadline - (tonumber(self._epoch()) or 0)
+	if left <= 0 then
+		return debug_off(self, label)
+	end
+	local ms = math.min(math.floor(left * 1000), rows.DEBUG_STEP_MS)
+	local timer_ok, handle = pcall(self._timer.set_timer, ms, function()
+		debug_arm(self, deadline, label)
+	end)
+	if timer_ok then
+		self._debug_timer = handle
+	else
+		self._debug_timer = nil
+		say(self, "warn", "rows: the Debug Mode timer could not be set: %s", tostring(handle))
+	end
 end
 
 function R:debug_mode(value)
-	local on = value == "On"
+	local on = value == "On" or value == rows.DEBUG_LONG
 	if type(self._log.set_debug) == "function" then
 		pcall(self._log.set_debug, on)
 	end
@@ -746,27 +778,24 @@ function R:debug_mode(value)
 		pcall(self._persist.delete, rows.DEBUG_KEY)
 		return
 	end
-	local span = rows.DEBUG_HOURS * 3600
+	local span, label = debug_span(value)
 	local now = tonumber(self._epoch()) or 0
-	local ok, deadline = pcall(self._persist.get, rows.DEBUG_KEY)
-	deadline = ok and tonumber(deadline) or nil
-	-- A deadline further away than one span is not ours (a clock that moved
-	-- back, a bad value): start a fresh span.
-	if deadline == nil or deadline ~= deadline or deadline > now + span then
-		deadline = now + span
-		pcall(self._persist.set, rows.DEBUG_KEY, deadline)
-	end
-	if deadline <= now then
-		return debug_off(self)
-	end
-	local timer_ok, handle = pcall(self._timer.set_timer, math.floor((deadline - now) * 1000), function()
-		debug_off(self)
-	end)
-	if timer_ok then
-		self._debug_timer = handle
+	local ok, saved = pcall(self._persist.get, rows.DEBUG_KEY)
+	saved = ok and saved or nil
+	-- A plain number is an earlier build's deadline, which was always for "On".
+	local deadline, mode
+	if type(saved) == "table" then
+		deadline, mode = tonumber(saved.at), saved.mode
 	else
-		say(self, "warn", "rows: the Debug Mode timer could not be set: %s", tostring(handle))
+		deadline, mode = tonumber(saved), "On"
 	end
+	-- A deadline of the other value, or further away than one span (a clock
+	-- that moved back, a bad value), is not ours: start a fresh span.
+	if deadline == nil or deadline ~= deadline or mode ~= value or deadline > now + span then
+		deadline = now + span
+		pcall(self._persist.set, rows.DEBUG_KEY, { at = deadline, mode = value })
+	end
+	debug_arm(self, deadline, label)
 end
 
 -- Lifecycle ---------------------------------------------------------------
