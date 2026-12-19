@@ -14,6 +14,8 @@ listed; what a prerelease brought is in the release that follows it.
 
 ## Unreleased
 
+## 1.2 "Teen Groot", build 80 (2026-12-19)
+
 ### Added
 - **Debug Mode `On for 30 days`**: debug logging that turns itself Off after
   30 days instead of 4 hours, to catch a problem that happens rarely. A

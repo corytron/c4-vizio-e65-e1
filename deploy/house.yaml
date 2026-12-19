@@ -11,6 +11,7 @@
 # shows as Driver Version); drivers: names the release's packages without .c4z.
 environment: house
 release: v1.2
-build: 74
+build: 80
 drivers: vizio_e65_e1
-debug_mode: Off
+debug_mode: On for 30 days
+debug_until: 2027-01-18

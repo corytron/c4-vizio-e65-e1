@@ -6,7 +6,7 @@ The single page that says what is built, what runs on the house, and what is
 open. Contracts and design notes keep their history; where they and this
 page disagree about the present, this page and the code win.
 
-**Version 1.2 "Teen Groot" is released (build 74, 2026-12-08)**: the
+**Version 1.2 "Teen Groot" is released (build 74, 2026-12-08; build 80, 2026-12-19, adds Debug Mode "On for 30 days")**: the
 fixes for the races tvsim (#38) found (#40 to #46, #54, #56), and Eco
 power mode declared unsupported (#58). It runs on the house since
 2026-12-08 and passed the owner's check at the TV that day (comment on
@@ -25,7 +25,7 @@ audio inputs (#19), and keeps the proxy's volume right after an update
 
 ## What runs on the house
 
-- **Release 1.2, build 74** (`deploy/house.yaml`), on device "VIZIO
+- **Release 1.2, build 80**, Debug Mode "On for 30 days" until 2027-01-18 (`deploy/house.yaml`), on device "VIZIO
   E65-E1" in the Office room, paired with the TV. Director bound the room's
   video, audio and volume end points to it, and the Office Apple TV is on
   its HDMI 2.
